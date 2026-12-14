@@ -15,12 +15,17 @@ describe('When deleting a user by id that exists', () => {
     const userRepositoryWrite = createUserRepositoryWriteMock({
       deleteUserById: jest.fn().mockResolvedValue(userData),
     });
-    const userService = new UserService({ userRepositoryRead, userRepositoryWrite });
+    const userService = new UserService({
+      userRepositoryRead,
+      userRepositoryWrite,
+    });
 
     const deletedUser = await userService.deleteUserById(userData.id);
 
     expect(deletedUser.id).toBe(userData.id);
-    expect(userRepositoryWrite.deleteUserById).toHaveBeenCalledWith(userData.id);
+    expect(userRepositoryWrite.deleteUserById).toHaveBeenCalledWith(
+      userData.id,
+    );
   });
 });
 
@@ -30,9 +35,14 @@ describe('When deleting a user by id that does not exist', () => {
       findUserById: jest.fn().mockResolvedValue(null),
     });
     const userRepositoryWrite = createUserRepositoryWriteMock();
-    const userService = new UserService({ userRepositoryRead, userRepositoryWrite });
+    const userService = new UserService({
+      userRepositoryRead,
+      userRepositoryWrite,
+    });
 
-    await expect(userService.deleteUserById('missing-id')).rejects.toMatchObject({
+    await expect(
+      userService.deleteUserById('missing-id'),
+    ).rejects.toMatchObject({
       status: 404,
       errorCode: EErrorCode.RESOURCE_NOT_FOUND,
       details: { id: 'missing-id' },

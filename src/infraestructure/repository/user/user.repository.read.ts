@@ -1,88 +1,42 @@
 import { IUser } from '../../../domain/user/entity/interfaces/user.interface';
 import { IUserRepositoryRead } from '../../../domain/user/repository/user.repository.read';
-import { UserModel } from '../../db/mongo/models/user.model';
-import { dbToInternal } from './adapters/user.adapter';
-import { IThrowedError, serviceLogErrorHandler } from '@sauvvitech/st-packages';
-import { EErrorCode } from '../../../domain/common/errors/enums/EErrorCode';
+import { localDatabase } from '../../db/local/local-database';
+import { guardPersistence } from '../persistence-guard';
+import { normalizeEmail, withoutPasswordHash } from './user-record.utils';
 
 export class UserRepositoryRead implements IUserRepositoryRead {
-  async findUserById(id: string): Promise<IUser | null> {
-    try {
-      const doc = await UserModel.findOne({ id });
-      return doc ? dbToInternal(doc) : null;
-    } catch (error: any) {
-      serviceLogErrorHandler(error, {
-        eventName: 'UserRepositoryRead.findUserById',
-        eventData: { id },
-      });
-      throw {
-        status: 500,
-        errorCode: EErrorCode.DATABASE_ERROR,
-      } as IThrowedError;
-    }
+  constructor(private readonly users = localDatabase.users) {}
+
+  findUserById(id: string): Promise<IUser | null> {
+    return guardPersistence('users.findById', () =>
+      withoutPasswordHash(this.users.findOne({ id })),
+    );
   }
 
-  async findUserByEmail(email: string): Promise<IUser | null> {
-    try {
-      const doc = await UserModel.findOne({ email });
-      return doc ? dbToInternal(doc) : null;
-    } catch (error: any) {
-      serviceLogErrorHandler(error, {
-        eventName: 'UserRepositoryRead.findUserByEmail',
-        eventData: { email },
-      });
-      throw {
-        status: 500,
-        errorCode: EErrorCode.DATABASE_ERROR,
-      } as IThrowedError;
-    }
+  findUserByEmail(email: string): Promise<IUser | null> {
+    return guardPersistence('users.findByEmail', () =>
+      withoutPasswordHash(this.users.findOne({ email: normalizeEmail(email) })),
+    );
   }
 
-  async findUserByEmailWithPasswordHash(email: string): Promise<IUser | null> {
-    try {
-      const doc = await UserModel.findOne({ email }).select('+passwordHash');
-      return doc ? dbToInternal(doc) : null;
-    } catch (error: any) {
-      serviceLogErrorHandler(error, {
-        eventName: 'UserRepositoryRead.findUserByEmailWithPasswordHash',
-        eventData: { email },
-      });
-      throw {
-        status: 500,
-        errorCode: EErrorCode.DATABASE_ERROR,
-      } as IThrowedError;
-    }
+  /** Only the login flow needs the hash; every other read leaves it out. */
+  findUserByEmailWithPasswordHash(email: string): Promise<IUser | null> {
+    return guardPersistence('users.findCredentials', () =>
+      this.users.findOne({ email: normalizeEmail(email) }),
+    );
   }
 
-  async findUserByDocument(documentValue: string): Promise<IUser | null> {
-    try {
-      const doc = await UserModel.findOne({ 'document.value': documentValue });
-      return doc ? dbToInternal(doc) : null;
-    } catch (error: any) {
-      serviceLogErrorHandler(error, {
-        eventName: 'UserRepositoryRead.findUserByDocument',
-        eventData: { documentValue },
-      });
-      throw {
-        status: 500,
-        errorCode: EErrorCode.DATABASE_ERROR,
-      } as IThrowedError;
-    }
+  findUserByDocument(documentValue: string): Promise<IUser | null> {
+    return guardPersistence('users.findByDocument', () =>
+      withoutPasswordHash(
+        this.users.findOne((user) => user.document?.value === documentValue),
+      ),
+    );
   }
 
-  async listUsers(filter: Partial<IUser>): Promise<IUser[]> {
-    try {
-      const docs = await UserModel.find(filter);
-      return docs.map(dbToInternal);
-    } catch (error: any) {
-      serviceLogErrorHandler(error, {
-        eventName: 'UserRepositoryRead.listUsers',
-        eventData: { filter },
-      });
-      throw {
-        status: 500,
-        errorCode: EErrorCode.DATABASE_ERROR,
-      } as IThrowedError;
-    }
+  listUsers(filter: Partial<IUser>): Promise<IUser[]> {
+    return guardPersistence('users.list', () =>
+      this.users.find(filter).map((user) => withoutPasswordHash(user)),
+    );
   }
 }

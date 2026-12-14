@@ -1,51 +1,44 @@
 openapi: 3.0.2
 info:
-  title: Example API
-  description: This is a sample API to demonstrate OpenAPI specification.
+  title: FinControl API
+  description: >-
+    Personal finance API. Amounts are in BRL and months are written as YYYY-MM.
+    Addresses and regional prices come from a synthetic fixture.
   version: 1.0.0
-  contact:
-    name: API Support
-    url: https://example.com/support
-    email: support@example.com
   license:
     name: MIT
     url: https://opensource.org/licenses/MIT
 
 servers:
-  - url: https://api.example.com/v1
-    description: Production server
-  - url: https://staging-api.example.com/v1
-    description: Staging server
-  - url: http://localhost
+  - url: /
 
 tags:
-  - name: Users
-    description: User management operations
   - name: Auth
-    description: Authentication and session operations
+    description: Registration, login and session renewal
+  - name: Users
+    description: Users, financial profile and onboarding
+  - name: Address
+    description: Zip code lookup
   - name: Expenses
-    description: Expense management operations
+    description: Expenses and installments
+  - name: Incomes
+    description: Expected and received incomes
   - name: CreditCards
-    description: User credit card registry
-  - name: Dashboard
-    description: Authenticated financial dashboard
-  - name: RAG
-    description: Retrieval-augmented financial Q&A (legacy)
-  - name: Agent
-    description: Conversational AI assistant with Ollama
+    description: Credit cards of the user
   - name: Imports
-    description: PDF invoice and bank statement import with AI categorization
+    description: Import of card bills and bank statements in PDF
+  - name: Dashboard
+    description: Monthly summary
 
 paths:
   /api/users:
     get:
       tags:
         - Users
-      summary: Get all users
-      description: Retrieve a list of all users.
+      summary: List the users (restricted by group)
       responses:
         '200':
-          description: A list of users
+          description: Every user
           content:
             application/json:
               schema:
@@ -53,28 +46,15 @@ paths:
                 items:
                   $ref: '#/components/schemas/User'
         '400':
-          description: Missing x-user-groups header (authorization middleware)
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/AuthMiddlewareError'
+          $ref: '#/components/responses/GroupRejected'
         '403':
-          description: Caller is not in an allowed user group
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/AuthMiddlewareError'
+          $ref: '#/components/responses/GroupRejected'
         '500':
-          description: Server error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
+          $ref: '#/components/responses/Failure'
     post:
       tags:
         - Users
-      summary: Create a new user
-      description: Add a new user to the database.
+      summary: Create a user without credentials
       requestBody:
         required: true
         content:
@@ -83,74 +63,44 @@ paths:
               $ref: '#/components/schemas/NewUser'
       responses:
         '201':
-          description: User created successfully
+          description: The new user
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/User'
         '400':
-          description: Bad request
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ValidationError'
+          $ref: '#/components/responses/InvalidRequest'
         '409':
-          description: Resource conflict (e.g. email already registered)
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/TranslatedApiError'
+          $ref: '#/components/responses/Failure'
         '500':
-          description: Server error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
+          $ref: '#/components/responses/Failure'
 
   /api/users/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
     get:
       tags:
         - Users
-      summary: Get a user by ID
-      description: Retrieve a user by their unique ID.
-      parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: string
-          description: The ID of the user
+      summary: Find a user
       responses:
         '200':
-          description: User found
+          description: The user
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/User'
         '404':
-          description: User not found
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/TranslatedApiError'
+          $ref: '#/components/responses/Failure'
         '500':
-          description: Server error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
+          $ref: '#/components/responses/Failure'
     put:
       tags:
         - Users
-      summary: Update a user
-      description: Update the information of an existing user by ID.
-      parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: string
-          description: The ID of the user
+      summary: Change the name or the email of a user
       requestBody:
         required: true
         content:
@@ -159,60 +109,32 @@ paths:
               $ref: '#/components/schemas/UpdateUser'
       responses:
         '200':
-          description: User updated successfully
+          description: The user after the change
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/User'
         '400':
-          description: Bad request
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ValidationError'
+          $ref: '#/components/responses/InvalidRequest'
         '404':
-          description: User not found
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/TranslatedApiError'
+          $ref: '#/components/responses/Failure'
         '500':
-          description: Server error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
+          $ref: '#/components/responses/Failure'
     delete:
       tags:
         - Users
       summary: Delete a user
-      description: Delete an existing user by ID.
-      parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: string
-          description: The ID of the user
       responses:
         '200':
-          description: User deleted successfully
+          description: Confirmation
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/SuccessMessage'
         '404':
-          description: User not found
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/TranslatedApiError'
+          $ref: '#/components/responses/Failure'
         '500':
-          description: Server error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
+          $ref: '#/components/responses/Failure'
 
   /api/auth/register:
     post:
@@ -238,7 +160,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ValidationError'
+                $ref: '#/components/schemas/InvalidRequest'
         '409':
           description: Email or document already registered
           content:
@@ -250,7 +172,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
+                $ref: '#/components/schemas/TranslatedApiError'
 
   /api/auth/login:
     post:
@@ -281,7 +203,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
+                $ref: '#/components/schemas/TranslatedApiError'
 
   /api/auth/refresh:
     post:
@@ -312,7 +234,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
+                $ref: '#/components/schemas/TranslatedApiError'
 
   /api/auth/logout:
     post:
@@ -333,7 +255,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
+                $ref: '#/components/schemas/TranslatedApiError'
 
   /api/me:
     get:
@@ -366,7 +288,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
+                $ref: '#/components/schemas/TranslatedApiError'
 
   /api/users/me/profile:
     put:
@@ -444,7 +366,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
+                $ref: '#/components/schemas/TranslatedApiError'
 
   /api/users/me/onboarding:
     get:
@@ -477,13 +399,57 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
+                $ref: '#/components/schemas/TranslatedApiError'
+
+  /api/users/me/onboarding/complete:
+    post:
+      tags:
+        - Users
+      summary: Finish the onboarding after every field was sent
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Onboarding status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OnboardingStatus'
+        '400':
+          $ref: '#/components/responses/Failure'
+        '401':
+          $ref: '#/components/responses/Failure'
+        '404':
+          $ref: '#/components/responses/Failure'
+        '500':
+          $ref: '#/components/responses/Failure'
+
+  /api/users/me/regional-profile:
+    get:
+      tags:
+        - Users
+      summary: Regional cost estimate for the address of the user
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Cost profile built from synthetic data
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegionalCostProfile'
+        '401':
+          $ref: '#/components/responses/Failure'
+        '404':
+          $ref: '#/components/responses/Failure'
+        '500':
+          $ref: '#/components/responses/Failure'
 
   /api/address/zip/{zipCode}:
     get:
       tags:
         - Address
-      summary: Lookup address by zip code via ViaCEP
+      summary: Look up an address in the synthetic zip code table
       security:
         - bearerAuth: []
       parameters:
@@ -522,103 +488,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
-
-  /api/agent/onboarding/chat:
-    post:
-      tags:
-        - Onboarding
-      summary: Chat with onboarding assistant
-      security:
-        - bearerAuth: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/OnboardingChatRequest'
-      responses:
-        '200':
-          description: Onboarding assistant response
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/AgentChatResponse'
-        '400':
-          description: Invalid request
-          content:
-            application/json:
-              schema:
                 $ref: '#/components/schemas/TranslatedApiError'
-        '401':
-          description: Missing or invalid access token
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/TranslatedApiError'
-        '404':
-          description: User not found
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/TranslatedApiError'
-        '503':
-          description: AI assistant unavailable
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/TranslatedApiError'
-        '500':
-          description: Server error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-
-  /api/agent/onboarding/actions/execute:
-    post:
-      tags:
-        - Onboarding
-      summary: Execute confirmed onboarding action
-      security:
-        - bearerAuth: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/ExecuteAgentActionRequest'
-      responses:
-        '200':
-          description: Action executed
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ExecuteAgentActionResponse'
-        '400':
-          description: Invalid action
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/TranslatedApiError'
-        '401':
-          description: Missing or invalid access token
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/TranslatedApiError'
-        '404':
-          description: User not found
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/TranslatedApiError'
-        '500':
-          description: Server error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
 
   /api/users/me/salary:
     put:
@@ -712,6 +582,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/TranslatedApiError'
+
   /api/credit-cards/{id}:
     get:
       tags:
@@ -864,7 +735,19 @@ paths:
           in: query
           schema:
             type: string
-            enum: [HOUSING, FOOD, TRANSPORT, HEALTH, EDUCATION, ENTERTAINMENT, SUBSCRIPTIONS, DEBT, INVESTMENT, OTHER]
+            enum:
+              [
+                HOUSING,
+                FOOD,
+                TRANSPORT,
+                HEALTH,
+                EDUCATION,
+                ENTERTAINMENT,
+                SUBSCRIPTIONS,
+                DEBT,
+                INVESTMENT,
+                OTHER,
+              ]
         - name: status
           in: query
           schema:
@@ -1157,12 +1040,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/TranslatedApiError'
-        '503':
-          description: AI provider unavailable
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/TranslatedApiError'
 
   /api/imports/confirm:
     post:
@@ -1430,283 +1307,128 @@ paths:
               schema:
                 $ref: '#/components/schemas/TranslatedApiError'
 
-  /api/rag/ask:
-    post:
-      tags:
-        - RAG
-      summary: Ask a financial question with RAG
-      security:
-        - bearerAuth: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/RagQuestion'
-      responses:
-        '200':
-          description: Financial answer generated from user context
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/RagAnswer'
-        '400':
-          description: Invalid question
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/TranslatedApiError'
-        '401':
-          description: Unauthorized
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/TranslatedApiError'
-
-  /api/agent/conversations:
-    get:
-      tags:
-        - Agent
-      summary: List user conversations
-      security:
-        - bearerAuth: []
-      responses:
-        '200':
-          description: List of conversations
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/Conversation'
-        '401':
-          description: Unauthorized
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/TranslatedApiError'
-    post:
-      tags:
-        - Agent
-      summary: Create a new empty conversation
-      security:
-        - bearerAuth: []
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/NewConversation'
-      responses:
-        '201':
-          description: Conversation created
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Conversation'
-        '401':
-          description: Unauthorized
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/TranslatedApiError'
-
-  /api/agent/conversations/{id}:
-    get:
-      tags:
-        - Agent
-      summary: Get conversation with messages
-      security:
-        - bearerAuth: []
-      parameters:
-        - in: path
-          name: id
-          required: true
-          schema:
-            type: string
-      responses:
-        '200':
-          description: Conversation with message history
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ConversationWithMessages'
-        '401':
-          description: Unauthorized
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/TranslatedApiError'
-        '404':
-          description: Conversation not found
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/TranslatedApiError'
-    patch:
-      tags:
-        - Agent
-      summary: Rename conversation
-      security:
-        - bearerAuth: []
-      parameters:
-        - in: path
-          name: id
-          required: true
-          schema:
-            type: string
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/RenameConversation'
-      responses:
-        '200':
-          description: Conversation renamed
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Conversation'
-        '400':
-          description: Invalid title
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/TranslatedApiError'
-        '401':
-          description: Unauthorized
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/TranslatedApiError'
-        '404':
-          description: Conversation not found
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/TranslatedApiError'
-    delete:
-      tags:
-        - Agent
-      summary: Delete conversation and messages
-      security:
-        - bearerAuth: []
-      parameters:
-        - in: path
-          name: id
-          required: true
-          schema:
-            type: string
-      responses:
-        '204':
-          description: Conversation deleted
-        '401':
-          description: Unauthorized
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/TranslatedApiError'
-        '404':
-          description: Conversation not found
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/TranslatedApiError'
-
-  /api/agent/chat:
-    post:
-      tags:
-        - Agent
-      summary: Chat with the financial AI agent
-      security:
-        - bearerAuth: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/AgentChatRequest'
-      responses:
-        '200':
-          description: Agent reply with optional proposed actions
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/AgentChatResponse'
-        '400':
-          description: Invalid request
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/TranslatedApiError'
-        '401':
-          description: Unauthorized
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/TranslatedApiError'
-        '403':
-          description: Onboarding incomplete
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/TranslatedApiError'
-        '503':
-          description: Ollama unavailable
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/TranslatedApiError'
-
-  /api/agent/actions/execute:
-    post:
-      tags:
-        - Agent
-      summary: Execute a confirmed agent action
-      security:
-        - bearerAuth: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/ExecuteAgentActionRequest'
-      responses:
-        '200':
-          description: Action executed
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ExecuteAgentActionResponse'
-        '400':
-          description: Invalid action payload
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/TranslatedApiError'
-        '401':
-          description: Unauthorized
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/TranslatedApiError'
-
 components:
   securitySchemes:
     bearerAuth:
       type: http
       scheme: bearer
       bearerFormat: JWT
+  responses:
+    Failure:
+      description: The request could not be fulfilled
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/TranslatedApiError'
+    GroupRejected:
+      description: The x-user-groups header is missing or has no allowed group
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/GroupError'
+    InvalidRequest:
+      description: The request does not follow this contract
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/InvalidRequest'
   schemas:
-    AuthMiddlewareError:
+    User:
+      type: object
+      required: [id, name, email]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        email: { type: string }
+        createdAt: { type: string, format: date-time }
+    NewUser:
+      type: object
+      required: [id, name, email]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        email: { type: string }
+        createdAt: { type: string, format: date-time }
+    UpdateUser:
+      type: object
+      properties:
+        name: { type: string }
+        email: { type: string }
+    SuccessMessage:
+      type: object
+      required: [message]
+      properties:
+        message: { type: string }
+    GroupError:
+      type: object
+      required: [error]
+      properties:
+        error: { type: string }
+    InvalidRequest:
+      type: object
+      description: The request does not follow this contract.
+      required: [message, status, errors]
+      properties:
+        message: { type: string }
+        status: { type: integer }
+        errors:
+          type: array
+          items:
+            type: object
+            properties:
+              field: { type: string }
+              message: { type: string }
+    RegionalEstimatedRent:
+      type: object
+      required: [studio, oneBedroom, twoBedroom]
+      properties:
+        studio: { type: number }
+        oneBedroom: { type: number }
+        twoBedroom: { type: number }
+    RegionalCostProfile:
       type: object
       required:
-        - error
+        - zipCode
+        - city
+        - state
+        - dataSource
+        - referencePeriod
+        - rentPerM2
+        - estimatedRent
+        - adjustedEstimatedRent
+        - costOfLivingIndex
+        - confidence
       properties:
-        error:
+        zipCode: { type: string }
+        neighborhood: { type: string }
+        city: { type: string }
+        state: { type: string }
+        dataSource: { type: string, enum: [REGIONAL_AVERAGE, BLENDED] }
+        referencePeriod: { type: string }
+        rentPerM2:
+          type: object
+          required: [average]
+          properties:
+            average: { type: number }
+            median: { type: number }
+            support: { type: integer, description: Number of samples }
+        estimatedRent:
+          $ref: '#/components/schemas/RegionalEstimatedRent'
+        costOfLivingIndex:
+          { type: number, description: National average is 100 }
+        costBreakdown:
+          type: object
+          properties:
+            housing: { type: number }
+            food: { type: number }
+            transport: { type: number }
+        confidence: { type: string, enum: [HIGH, MEDIUM, LOW] }
+        fallbackLevel:
           type: string
-          description: Error message from authorization middleware
-          example: 'Missing x-user-groups header'
+          enum: [zipcode, neighborhood, city, state]
+        housingSituationFactor: { type: number }
+        adjustedEstimatedRent:
+          $ref: '#/components/schemas/RegionalEstimatedRent'
     TranslatedApiError:
       type: object
       required:
@@ -1724,130 +1446,6 @@ components:
           type: object
           description: Optional extra context from the service layer
           additionalProperties: true
-    User:
-      type: object
-      properties:
-        id:
-          type: string
-          description: The unique identifier of the user
-        name:
-          type: string
-          description: The user's name
-        email:
-          type: string
-          description: The user's email address
-        createdAt:
-          type: string
-          format: date-time
-          description: The date and time the user was created
-    NewUser:
-      type: object
-      required:
-        - id
-        - name
-        - email
-      properties:
-        id:
-          type: string
-          description: The unique identifier for the user
-        name:
-          type: string
-          description: The user's name
-        email:
-          type: string
-          description: The user's email address
-        createdAt:
-          type: string
-          format: date-time
-          description: The creation timestamp (optional)
-    UpdateUser:
-      type: object
-      properties:
-        name:
-          type: string
-          description: The user's name
-        email:
-          type: string
-          description: The user's email address
-    Error:
-      type: object
-      required:
-        - message
-        - status
-      properties:
-        message:
-          type: string
-          description: Error message describing what went wrong
-          example: 'User not found'
-        status:
-          type: integer
-          description: HTTP status code
-          example: 404
-        timestamp:
-          type: string
-          format: date-time
-          description: When the error occurred
-          example: '2025-07-15T17:30:00.000Z'
-        path:
-          type: string
-          description: The API endpoint that generated the error
-          example: '/users/123'
-    ValidationError:
-      type: object
-      required:
-        - message
-        - status
-        - errors
-      properties:
-        message:
-          type: string
-          description: General validation error message
-          example: 'Validation failed'
-        status:
-          type: integer
-          description: HTTP status code
-          example: 400
-        timestamp:
-          type: string
-          format: date-time
-          description: When the error occurred
-          example: '2025-07-15T17:30:00.000Z'
-        path:
-          type: string
-          description: The API endpoint that generated the error
-          example: '/users'
-        errors:
-          type: array
-          description: List of specific validation errors
-          items:
-            type: object
-            properties:
-              field:
-                type: string
-                description: The field that failed validation
-                example: 'email'
-              message:
-                type: string
-                description: The validation error message
-                example: 'Email is required'
-              value:
-                type: string
-                description: The invalid value provided
-                example: ''
-    SuccessMessage:
-      type: object
-      required:
-        - message
-      properties:
-        message:
-          type: string
-          description: Success message
-          example: 'User deleted successfully'
-        timestamp:
-          type: string
-          format: date-time
-          description: When the operation was completed
-          example: '2025-07-15T17:30:00.000Z'
     Document:
       type: object
       required:
@@ -2078,15 +1676,6 @@ components:
           items:
             type: string
             enum: [address, occupationArea, investmentProfile, livingSituation]
-        onboardingConversationId:
-          type: string
-    OnboardingChatRequest:
-      type: object
-      required:
-        - message
-      properties:
-        message:
-          type: string
     Salary:
       type: object
       properties:
@@ -2185,10 +1774,31 @@ components:
           type: number
         category:
           type: string
-          enum: [HOUSING, FOOD, TRANSPORT, HEALTH, EDUCATION, ENTERTAINMENT, SUBSCRIPTIONS, DEBT, INVESTMENT, OTHER]
+          enum:
+            [
+              HOUSING,
+              FOOD,
+              TRANSPORT,
+              HEALTH,
+              EDUCATION,
+              ENTERTAINMENT,
+              SUBSCRIPTIONS,
+              DEBT,
+              INVESTMENT,
+              OTHER,
+            ]
         paymentMethod:
           type: string
-          enum: [CREDIT_CARD, DEBIT_CARD, PIX, CASH, BANK_SLIP, BANK_TRANSFER, OTHER]
+          enum:
+            [
+              CREDIT_CARD,
+              DEBIT_CARD,
+              PIX,
+              CASH,
+              BANK_SLIP,
+              BANK_TRANSFER,
+              OTHER,
+            ]
         status:
           type: string
           enum: [PENDING, PAID, OVERDUE, CANCELED]
@@ -2233,10 +1843,31 @@ components:
           minimum: 0.01
         category:
           type: string
-          enum: [HOUSING, FOOD, TRANSPORT, HEALTH, EDUCATION, ENTERTAINMENT, SUBSCRIPTIONS, DEBT, INVESTMENT, OTHER]
+          enum:
+            [
+              HOUSING,
+              FOOD,
+              TRANSPORT,
+              HEALTH,
+              EDUCATION,
+              ENTERTAINMENT,
+              SUBSCRIPTIONS,
+              DEBT,
+              INVESTMENT,
+              OTHER,
+            ]
         paymentMethod:
           type: string
-          enum: [CREDIT_CARD, DEBIT_CARD, PIX, CASH, BANK_SLIP, BANK_TRANSFER, OTHER]
+          enum:
+            [
+              CREDIT_CARD,
+              DEBIT_CARD,
+              PIX,
+              CASH,
+              BANK_SLIP,
+              BANK_TRANSFER,
+              OTHER,
+            ]
         status:
           type: string
           enum: [PENDING, PAID, OVERDUE, CANCELED]
@@ -2270,10 +1901,31 @@ components:
           maximum: 60
         category:
           type: string
-          enum: [HOUSING, FOOD, TRANSPORT, HEALTH, EDUCATION, ENTERTAINMENT, SUBSCRIPTIONS, DEBT, INVESTMENT, OTHER]
+          enum:
+            [
+              HOUSING,
+              FOOD,
+              TRANSPORT,
+              HEALTH,
+              EDUCATION,
+              ENTERTAINMENT,
+              SUBSCRIPTIONS,
+              DEBT,
+              INVESTMENT,
+              OTHER,
+            ]
         paymentMethod:
           type: string
-          enum: [CREDIT_CARD, DEBIT_CARD, PIX, CASH, BANK_SLIP, BANK_TRANSFER, OTHER]
+          enum:
+            [
+              CREDIT_CARD,
+              DEBIT_CARD,
+              PIX,
+              CASH,
+              BANK_SLIP,
+              BANK_TRANSFER,
+              OTHER,
+            ]
         dueDate:
           type: string
           format: date-time
@@ -2294,10 +1946,31 @@ components:
           minimum: 0.01
         category:
           type: string
-          enum: [HOUSING, FOOD, TRANSPORT, HEALTH, EDUCATION, ENTERTAINMENT, SUBSCRIPTIONS, DEBT, INVESTMENT, OTHER]
+          enum:
+            [
+              HOUSING,
+              FOOD,
+              TRANSPORT,
+              HEALTH,
+              EDUCATION,
+              ENTERTAINMENT,
+              SUBSCRIPTIONS,
+              DEBT,
+              INVESTMENT,
+              OTHER,
+            ]
         paymentMethod:
           type: string
-          enum: [CREDIT_CARD, DEBIT_CARD, PIX, CASH, BANK_SLIP, BANK_TRANSFER, OTHER]
+          enum:
+            [
+              CREDIT_CARD,
+              DEBIT_CARD,
+              PIX,
+              CASH,
+              BANK_SLIP,
+              BANK_TRANSFER,
+              OTHER,
+            ]
         status:
           type: string
           enum: [PENDING, PAID, OVERDUE, CANCELED]
@@ -2318,7 +1991,16 @@ components:
           format: date-time
         paymentMethod:
           type: string
-          enum: [CREDIT_CARD, DEBIT_CARD, PIX, CASH, BANK_SLIP, BANK_TRANSFER, OTHER]
+          enum:
+            [
+              CREDIT_CARD,
+              DEBIT_CARD,
+              PIX,
+              CASH,
+              BANK_SLIP,
+              BANK_TRANSFER,
+              OTHER,
+            ]
     Income:
       type: object
       properties:
@@ -2409,7 +2091,19 @@ components:
       properties:
         category:
           type: string
-          enum: [HOUSING, FOOD, TRANSPORT, HEALTH, EDUCATION, ENTERTAINMENT, SUBSCRIPTIONS, DEBT, INVESTMENT, OTHER]
+          enum:
+            [
+              HOUSING,
+              FOOD,
+              TRANSPORT,
+              HEALTH,
+              EDUCATION,
+              ENTERTAINMENT,
+              SUBSCRIPTIONS,
+              DEBT,
+              INVESTMENT,
+              OTHER,
+            ]
         total:
           type: number
         paid:
@@ -2432,7 +2126,19 @@ components:
           enum: [PENDING, PAID, OVERDUE, CANCELED]
         category:
           type: string
-          enum: [HOUSING, FOOD, TRANSPORT, HEALTH, EDUCATION, ENTERTAINMENT, SUBSCRIPTIONS, DEBT, INVESTMENT, OTHER]
+          enum:
+            [
+              HOUSING,
+              FOOD,
+              TRANSPORT,
+              HEALTH,
+              EDUCATION,
+              ENTERTAINMENT,
+              SUBSCRIPTIONS,
+              DEBT,
+              INVESTMENT,
+              OTHER,
+            ]
         dueDate:
           type: string
           format: date-time
@@ -2495,190 +2201,6 @@ components:
           type: number
         expected:
           type: number
-    RagQuestion:
-      type: object
-      required:
-        - question
-      properties:
-        question:
-          type: string
-          minLength: 1
-    RagSource:
-      type: object
-      properties:
-        sourceType:
-          type: string
-          enum: [EXPENSE, SALARY, DASHBOARD_SNAPSHOT, OTHER]
-        sourceId:
-          type: string
-        excerpt:
-          type: string
-        score:
-          type: number
-    RagAnswer:
-      type: object
-      properties:
-        answer:
-          type: string
-        sources:
-          type: array
-          items:
-            $ref: '#/components/schemas/RagSource'
-    AgentMessage:
-      type: object
-      required:
-        - role
-        - content
-      properties:
-        role:
-          type: string
-          enum: [user, assistant]
-        content:
-          type: string
-    AgentChatRequest:
-      type: object
-      required:
-        - message
-      properties:
-        conversationId:
-          type: string
-          description: Existing conversation id; omit to start a new chat
-        message:
-          type: string
-          description: User message for this turn
-    Conversation:
-      type: object
-      required:
-        - id
-        - userId
-        - title
-        - createdAt
-        - updatedAt
-        - lastMessageAt
-      properties:
-        id:
-          type: string
-        userId:
-          type: string
-        title:
-          type: string
-        createdAt:
-          type: string
-          format: date-time
-        updatedAt:
-          type: string
-          format: date-time
-        lastMessageAt:
-          type: string
-          format: date-time
-    NewConversation:
-      type: object
-      properties:
-        title:
-          type: string
-    RenameConversation:
-      type: object
-      required:
-        - title
-      properties:
-        title:
-          type: string
-    ChatMessage:
-      type: object
-      required:
-        - id
-        - conversationId
-        - userId
-        - role
-        - content
-        - createdAt
-      properties:
-        id:
-          type: string
-        conversationId:
-          type: string
-        userId:
-          type: string
-        role:
-          type: string
-          enum: [USER, ASSISTANT]
-        content:
-          type: string
-        proposedActions:
-          type: array
-          items:
-            $ref: '#/components/schemas/ProposedAction'
-        createdAt:
-          type: string
-          format: date-time
-    ConversationWithMessages:
-      allOf:
-        - $ref: '#/components/schemas/Conversation'
-        - type: object
-          required:
-            - messages
-          properties:
-            messages:
-              type: array
-              items:
-                $ref: '#/components/schemas/ChatMessage'
-    ProposedAction:
-      type: object
-      required:
-        - id
-        - type
-        - summary
-        - payload
-      properties:
-        id:
-          type: string
-        type:
-          type: string
-          enum: [CREATE_EXPENSE, UPDATE_SALARY, UPDATE_PROFILE, COMPLETE_ONBOARDING]
-        summary:
-          type: string
-        payload:
-          type: object
-          additionalProperties: true
-    AgentChatResponse:
-      type: object
-      required:
-        - conversationId
-        - message
-      properties:
-        conversationId:
-          type: string
-        message:
-          $ref: '#/components/schemas/AgentMessage'
-        proposedActions:
-          type: array
-          items:
-            $ref: '#/components/schemas/ProposedAction'
-    ExecuteAgentActionRequest:
-      type: object
-      required:
-        - type
-        - payload
-      properties:
-        type:
-          type: string
-          enum: [CREATE_EXPENSE, UPDATE_SALARY, UPDATE_PROFILE, COMPLETE_ONBOARDING]
-        payload:
-          type: object
-          additionalProperties: true
-    ExecuteAgentActionResponse:
-      type: object
-      required:
-        - success
-        - message
-      properties:
-        success:
-          type: boolean
-        message:
-          type: string
-        data:
-          type: object
-          additionalProperties: true
     ImportedTransaction:
       type: object
       required:
@@ -2702,10 +2224,10 @@ components:
           type: string
         originalName:
           type: string
-          description: Nome cru do documento antes do enriquecimento pela IA
+          description: Name as printed in the document
         description:
           type: string
-          description: Observação/detalhes editáveis pelo usuário
+          description: Free note, editable before the confirmation
         amount:
           type: number
           minimum: 0.01
@@ -2719,11 +2241,16 @@ components:
           type: string
         paymentMethod:
           type: string
-          enum: [CREDIT_CARD, DEBIT_CARD, PIX, CASH, BANK_SLIP, BANK_TRANSFER, OTHER]
-        confidence:
-          type: number
-          minimum: 0
-          maximum: 1
+          enum:
+            [
+              CREDIT_CARD,
+              DEBIT_CARD,
+              PIX,
+              CASH,
+              BANK_SLIP,
+              BANK_TRANSFER,
+              OTHER,
+            ]
         suggestedSkip:
           type: boolean
         duplicate:
@@ -2778,7 +2305,16 @@ components:
           type: string
         paymentMethod:
           type: string
-          enum: [CREDIT_CARD, DEBIT_CARD, PIX, CASH, BANK_SLIP, BANK_TRANSFER, OTHER]
+          enum:
+            [
+              CREDIT_CARD,
+              DEBIT_CARD,
+              PIX,
+              CASH,
+              BANK_SLIP,
+              BANK_TRANSFER,
+              OTHER,
+            ]
         selected:
           type: boolean
     ImportConfirmRequest:

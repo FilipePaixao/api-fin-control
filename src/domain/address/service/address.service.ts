@@ -1,4 +1,4 @@
-import { IThrowedError } from '@sauvvitech/st-packages';
+import { IDomainError } from '../../common/errors/domain-error';
 import { EErrorCode } from '../../common/errors/enums/EErrorCode';
 import { IAddressLookupResult } from '../../user/entity/interfaces/address.interface';
 import {
@@ -9,10 +9,10 @@ import {
 const ZIP_CODE_REGEX = /^\d{8}$/;
 
 export class AddressService implements IAddressService {
-  private readonly viaCepProvider: IParamsAddressService['viaCepProvider'];
+  private readonly zipCodeProvider: IParamsAddressService['zipCodeProvider'];
 
-  constructor({ viaCepProvider }: IParamsAddressService) {
-    this.viaCepProvider = viaCepProvider;
+  constructor({ zipCodeProvider }: IParamsAddressService) {
+    this.zipCodeProvider = zipCodeProvider;
   }
 
   async lookupZipCode(zipCode: string): Promise<IAddressLookupResult> {
@@ -22,16 +22,17 @@ export class AddressService implements IAddressService {
         status: 400,
         errorCode: EErrorCode.ADDRESS_INVALID_ZIP_CODE,
         message: 'Invalid zip code',
-      } as IThrowedError;
+      } as IDomainError;
     }
 
-    const lookupResult = await this.viaCepProvider.lookupZipCode(normalizedZipCode);
+    const lookupResult =
+      await this.zipCodeProvider.lookupZipCode(normalizedZipCode);
     if (!lookupResult) {
       throw {
         status: 404,
         errorCode: EErrorCode.RESOURCE_NOT_FOUND,
         message: 'Zip code not found',
-      } as IThrowedError;
+      } as IDomainError;
     }
 
     return lookupResult;

@@ -1,9 +1,8 @@
 import { Request, Response, Router, RequestHandler } from 'express';
-import { handleTranslatedError } from '@sauvvitech/st-packages';
-import { IController } from '../../domain/server/interfaces/IController';
+import { respondWithError } from '../http/respond-with-error';
+import { IController } from '../server/controller.interface';
 import { AuthService } from '../../domain/auth/service/auth.service';
 import { UserService } from '../../domain/user/service/user.service';
-import { ErrorCatalog } from '../../infraestructure/i18n/error-catalog';
 
 export class AuthController implements IController {
   router: Router;
@@ -28,7 +27,11 @@ export class AuthController implements IController {
     this.router.post('/auth/login', this.loginUser);
     this.router.post('/auth/refresh', this.refreshSession);
     this.router.post('/auth/logout', this.logoutUser);
-    this.router.get('/me', this.authenticateMiddleware, this.getAuthenticatedProfile);
+    this.router.get(
+      '/me',
+      this.authenticateMiddleware,
+      this.getAuthenticatedProfile,
+    );
   }
 
   registerUser = async (req: Request, res: Response): Promise<void> => {
@@ -36,7 +39,7 @@ export class AuthController implements IController {
       const registeredUser = await this.authService.registerUser(req.body);
       res.status(201).json(registeredUser);
     } catch (error) {
-      handleTranslatedError(error, ErrorCatalog, res);
+      respondWithError(error, res);
     }
   };
 
@@ -45,7 +48,7 @@ export class AuthController implements IController {
       const authTokens = await this.authService.loginUser(req.body);
       res.status(200).json(authTokens);
     } catch (error) {
-      handleTranslatedError(error, ErrorCatalog, res);
+      respondWithError(error, res);
     }
   };
 
@@ -54,7 +57,7 @@ export class AuthController implements IController {
       const authTokens = await this.authService.refreshSession(req.body);
       res.status(200).json(authTokens);
     } catch (error) {
-      handleTranslatedError(error, ErrorCatalog, res);
+      respondWithError(error, res);
     }
   };
 
@@ -63,16 +66,21 @@ export class AuthController implements IController {
       await this.authService.logout(req.body);
       res.status(204).send();
     } catch (error) {
-      handleTranslatedError(error, ErrorCatalog, res);
+      respondWithError(error, res);
     }
   };
 
-  getAuthenticatedProfile = async (req: Request, res: Response): Promise<void> => {
+  getAuthenticatedProfile = async (
+    req: Request,
+    res: Response,
+  ): Promise<void> => {
     try {
-      const userProfile = await this.userService.getAuthenticatedProfile(req.userId!);
+      const userProfile = await this.userService.getAuthenticatedProfile(
+        req.userId!,
+      );
       res.status(200).json(userProfile);
     } catch (error) {
-      handleTranslatedError(error, ErrorCatalog, res);
+      respondWithError(error, res);
     }
   };
 

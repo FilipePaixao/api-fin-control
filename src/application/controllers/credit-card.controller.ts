@@ -1,8 +1,7 @@
 import { Request, RequestHandler, Response, Router } from 'express';
-import { handleTranslatedError } from '@sauvvitech/st-packages';
-import { IController } from '../../domain/server/interfaces/IController';
+import { respondWithError } from '../http/respond-with-error';
+import { IController } from '../server/controller.interface';
 import { CreditCardService } from '../../domain/credit-card/service/credit-card.service';
-import { ErrorCatalog } from '../../infraestructure/i18n/error-catalog';
 
 export class CreditCardController implements IController {
   router: Router;
@@ -22,9 +21,21 @@ export class CreditCardController implements IController {
   initRoutes() {
     this.router.post('/credit-cards', this.authenticateMiddleware, this.create);
     this.router.get('/credit-cards', this.authenticateMiddleware, this.list);
-    this.router.get('/credit-cards/:id', this.authenticateMiddleware, this.getById);
-    this.router.put('/credit-cards/:id', this.authenticateMiddleware, this.update);
-    this.router.delete('/credit-cards/:id', this.authenticateMiddleware, this.remove);
+    this.router.get(
+      '/credit-cards/:id',
+      this.authenticateMiddleware,
+      this.getById,
+    );
+    this.router.put(
+      '/credit-cards/:id',
+      this.authenticateMiddleware,
+      this.update,
+    );
+    this.router.delete(
+      '/credit-cards/:id',
+      this.authenticateMiddleware,
+      this.remove,
+    );
   }
 
   create = async (req: Request, res: Response): Promise<void> => {
@@ -35,7 +46,7 @@ export class CreditCardController implements IController {
       });
       res.status(201).json(card);
     } catch (error) {
-      handleTranslatedError(error, ErrorCatalog, res);
+      respondWithError(error, res);
     }
   };
 
@@ -44,37 +55,53 @@ export class CreditCardController implements IController {
       const cards = await this.creditCardService.list(req.userId!);
       res.status(200).json(cards);
     } catch (error) {
-      handleTranslatedError(error, ErrorCatalog, res);
+      respondWithError(error, res);
     }
   };
 
-  getById = async (req: Request<{ id: string }>, res: Response): Promise<void> => {
+  getById = async (
+    req: Request<{ id: string }>,
+    res: Response,
+  ): Promise<void> => {
     try {
-      const card = await this.creditCardService.getById(req.userId!, req.params.id);
+      const card = await this.creditCardService.getById(
+        req.userId!,
+        req.params.id,
+      );
       res.status(200).json(card);
     } catch (error) {
-      handleTranslatedError(error, ErrorCatalog, res);
+      respondWithError(error, res);
     }
   };
 
-  update = async (req: Request<{ id: string }>, res: Response): Promise<void> => {
+  update = async (
+    req: Request<{ id: string }>,
+    res: Response,
+  ): Promise<void> => {
     try {
-      const card = await this.creditCardService.update(req.userId!, req.params.id, {
-        name: req.body.name,
-        lastFourDigits: req.body.lastFourDigits,
-      });
+      const card = await this.creditCardService.update(
+        req.userId!,
+        req.params.id,
+        {
+          name: req.body.name,
+          lastFourDigits: req.body.lastFourDigits,
+        },
+      );
       res.status(200).json(card);
     } catch (error) {
-      handleTranslatedError(error, ErrorCatalog, res);
+      respondWithError(error, res);
     }
   };
 
-  remove = async (req: Request<{ id: string }>, res: Response): Promise<void> => {
+  remove = async (
+    req: Request<{ id: string }>,
+    res: Response,
+  ): Promise<void> => {
     try {
       await this.creditCardService.delete(req.userId!, req.params.id);
       res.status(204).send();
     } catch (error) {
-      handleTranslatedError(error, ErrorCatalog, res);
+      respondWithError(error, res);
     }
   };
 

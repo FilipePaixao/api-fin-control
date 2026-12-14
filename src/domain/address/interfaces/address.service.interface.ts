@@ -1,8 +1,8 @@
 import { IAddressLookupResult } from '../../user/entity/interfaces/address.interface';
-import { IViaCepProvider } from './via-cep.provider.interface';
+import { IZipCodeProvider } from './zip-code.provider.interface';
 
 export interface IParamsAddressService {
-  viaCepProvider: IViaCepProvider;
+  zipCodeProvider: IZipCodeProvider;
 }
 
 export interface IAddressService {

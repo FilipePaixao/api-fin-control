@@ -9,8 +9,12 @@ function createRepos(overrides: ICreditCard[] = []) {
   return {
     store,
     read: {
-      findById: jest.fn(async (id: string) => store.find((c) => c.id === id) ?? null),
-      listByUserId: jest.fn(async (userId: string) => store.filter((c) => c.userId === userId)),
+      findById: jest.fn(
+        async (id: string) => store.find((c) => c.id === id) ?? null,
+      ),
+      listByUserId: jest.fn(async (userId: string) =>
+        store.filter((c) => c.userId === userId),
+      ),
     },
     write: {
       create: jest.fn(async (card: ICreditCard) => {
@@ -57,10 +61,10 @@ describe('CreditCardService', () => {
     });
 
     const created = await service.create('user-1', {
-      name: 'Nubank',
+      name: 'Cartão Exemplo',
       lastFourDigits: '0506',
     });
-    expect(created.name).toBe('Nubank');
+    expect(created.name).toBe('Cartão Exemplo');
     expect(created.lastFourDigits).toBe('0506');
 
     const listed = await service.list('user-1');
@@ -77,7 +81,10 @@ describe('CreditCardService', () => {
     });
 
     await expect(
-      service.create('user-1', { name: 'Nubank', lastFourDigits: '12' }),
+      service.create('user-1', {
+        name: 'Cartão Exemplo',
+        lastFourDigits: '12',
+      }),
     ).rejects.toMatchObject({ errorCode: EErrorCode.FIELD_INVALID });
   });
 
@@ -85,7 +92,7 @@ describe('CreditCardService', () => {
     const card: ICreditCard = {
       id: 'card-1',
       userId: 'user-1',
-      name: 'Nubank',
+      name: 'Cartão Exemplo',
       createdAt: new Date(),
       updatedAt: new Date(),
     };
@@ -107,7 +114,7 @@ describe('CreditCardService', () => {
     const card: ICreditCard = {
       id: 'card-1',
       userId: 'user-1',
-      name: 'Nubank',
+      name: 'Cartão Exemplo',
       createdAt: new Date(),
       updatedAt: new Date(),
     };

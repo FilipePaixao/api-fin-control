@@ -15,7 +15,10 @@ describe('When creating a user with a valid payload', () => {
     const userRepositoryWrite = createUserRepositoryWriteMock({
       createUser: jest.fn().mockResolvedValue(userData),
     });
-    const userService = new UserService({ userRepositoryRead, userRepositoryWrite });
+    const userService = new UserService({
+      userRepositoryRead,
+      userRepositoryWrite,
+    });
 
     const createdUser = await userService.createUser(userData);
 
@@ -24,7 +27,9 @@ describe('When creating a user with a valid payload', () => {
       name: userData.name,
       email: userData.email,
     });
-    expect(userRepositoryRead.findUserByEmail).toHaveBeenCalledWith(userData.email);
+    expect(userRepositoryRead.findUserByEmail).toHaveBeenCalledWith(
+      userData.email,
+    );
   });
 });
 
@@ -35,7 +40,10 @@ describe('When creating a user with an existing email', () => {
       findUserByEmail: jest.fn().mockResolvedValue(userData),
     });
     const userRepositoryWrite = createUserRepositoryWriteMock();
-    const userService = new UserService({ userRepositoryRead, userRepositoryWrite });
+    const userService = new UserService({
+      userRepositoryRead,
+      userRepositoryWrite,
+    });
 
     await expect(userService.createUser(userData)).rejects.toMatchObject({
       status: 409,

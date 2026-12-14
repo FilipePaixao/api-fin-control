@@ -8,8 +8,6 @@ import { IRefreshTokenRepositoryRead } from '../../../domain/auth/repository/ref
 import { IRefreshTokenRepositoryWrite } from '../../../domain/auth/repository/refresh-token.repository.write';
 import { IPasswordHasher } from '../../../domain/auth/interfaces/password-hasher.interface';
 import { IAuthTokenProvider } from '../../../domain/auth/interfaces/auth-token-provider.interface';
-import { IEmbeddingProvider } from '../../../domain/rag/interfaces/embedding-provider.interface';
-import { IVectorStoreRepository } from '../../../domain/rag/repository/vector-store.repository';
 
 export function createUserRepositoryReadMock(
   override: Partial<IUserRepositoryRead> = {},
@@ -40,7 +38,6 @@ export function createExpenseRepositoryReadMock(
 ): IExpenseRepositoryRead {
   return {
     findExpenseById: jest.fn(),
-    findExpensesByIds: jest.fn(),
     listExpenses: jest.fn(),
     listExpensesByInstallmentGroupId: jest.fn(),
     ...override,
@@ -119,26 +116,6 @@ export function createAuthTokenProviderMock(
     verifyAccessToken: jest.fn(),
     generateRefreshTokenValue: jest.fn(),
     getRefreshTokenExpiresAt: jest.fn(),
-    ...override,
-  };
-}
-
-export function createEmbeddingProviderMock(
-  override: Partial<IEmbeddingProvider> = {},
-): IEmbeddingProvider {
-  return {
-    embed: jest.fn(),
-    ...override,
-  };
-}
-
-export function createVectorStoreRepositoryMock(
-  override: Partial<IVectorStoreRepository> = {},
-): IVectorStoreRepository {
-  return {
-    upsert: jest.fn(),
-    search: jest.fn(),
-    deleteBySource: jest.fn(),
     ...override,
   };
 }

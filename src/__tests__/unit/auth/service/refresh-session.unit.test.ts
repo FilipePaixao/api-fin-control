@@ -60,7 +60,9 @@ describe('When refreshing session with valid token in AuthService', () => {
         generateAccessToken: jest
           .fn()
           .mockReturnValue({ token: 'new-access-token', expiresIn: 900 }),
-        generateRefreshTokenValue: jest.fn().mockReturnValue('new-refresh-token'),
+        generateRefreshTokenValue: jest
+          .fn()
+          .mockReturnValue('new-refresh-token'),
         getRefreshTokenExpiresAt: jest.fn().mockReturnValue(expiresAt),
       }),
     });
@@ -77,7 +79,11 @@ describe('When refreshing session with valid token in AuthService', () => {
     expect(refreshTokenRepositoryRead.findByTokenHash).toHaveBeenCalledWith(
       createHash('sha256').update(refreshTokenValue).digest('hex'),
     );
-    expect(refreshTokenRepositoryWrite.revokeById).toHaveBeenCalledWith('stored-token-id');
-    expect(refreshTokenRepositoryWrite.createRefreshToken).toHaveBeenCalledTimes(1);
+    expect(refreshTokenRepositoryWrite.revokeById).toHaveBeenCalledWith(
+      'stored-token-id',
+    );
+    expect(
+      refreshTokenRepositoryWrite.createRefreshToken,
+    ).toHaveBeenCalledTimes(1);
   });
 });

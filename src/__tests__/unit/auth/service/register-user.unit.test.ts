@@ -28,7 +28,7 @@ describe('When registering user with duplicated email in AuthService', () => {
     await expect(
       authService.registerUser({
         name: 'Test User',
-        email: 'test@email.com',
+        email: 'test@example.com',
         password: 'StrongPassword123',
         document: { type: EDocumentType.CPF, value: '12345678901' },
       }),
@@ -50,7 +50,7 @@ describe('When registering user with a valid payload in AuthService', () => {
       createUser: jest.fn().mockResolvedValue({
         id: 'user-id',
         name: 'Test User',
-        email: 'test@email.com',
+        email: 'test@example.com',
         passwordHash: 'hashed-password',
         createdAt,
       }),
@@ -74,14 +74,16 @@ describe('When registering user with a valid payload in AuthService', () => {
         generateAccessToken: jest
           .fn()
           .mockReturnValue({ token: 'access-token', expiresIn: 3600 }),
-        generateRefreshTokenValue: jest.fn().mockReturnValue('refresh-token-value'),
+        generateRefreshTokenValue: jest
+          .fn()
+          .mockReturnValue('refresh-token-value'),
         getRefreshTokenExpiresAt: jest.fn().mockReturnValue(expiresAt),
       }),
     });
 
     const registeredUser = await authService.registerUser({
       name: 'Test User',
-      email: 'test@email.com',
+      email: 'test@example.com',
       password: 'StrongPassword123',
       document: { type: EDocumentType.CPF, value: '12345678901' },
     });
@@ -92,7 +94,7 @@ describe('When registering user with a valid payload in AuthService', () => {
       user: {
         id: 'user-id',
         name: 'Test User',
-        email: 'test@email.com',
+        email: 'test@example.com',
         createdAt,
         onboardingRequired: true,
       },
@@ -101,6 +103,8 @@ describe('When registering user with a valid payload in AuthService', () => {
       expiresIn: 3600,
       onboardingRequired: true,
     });
-    expect((registeredUser.user as { passwordHash?: string }).passwordHash).toBeUndefined();
+    expect(
+      (registeredUser.user as { passwordHash?: string }).passwordHash,
+    ).toBeUndefined();
   });
 });

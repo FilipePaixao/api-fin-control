@@ -1,10 +1,10 @@
 import { Request, RequestHandler, Response, Router } from 'express';
-import { handleTranslatedError, IThrowedError } from '@sauvvitech/st-packages';
-import { IController } from '../../domain/server/interfaces/IController';
+import { IDomainError } from '../../domain/common/errors/domain-error';
+import { respondWithError } from '../http/respond-with-error';
+import { IController } from '../server/controller.interface';
 import { EErrorCode } from '../../domain/common/errors/enums/EErrorCode';
 import { EImportDocumentType } from '../../domain/statement-import/entity/enums/EImportDocumentType';
 import { StatementImportService } from '../../domain/statement-import/service/statement-import.service';
-import { ErrorCatalog } from '../../infraestructure/i18n/error-catalog';
 
 type UploadedFile = {
   fieldname: string;
@@ -59,18 +59,22 @@ export class StatementImportController implements IController {
 
   analyzeImport = async (req: Request, res: Response): Promise<void> => {
     try {
-      const documentType = String(req.body?.documentType ?? '') as EImportDocumentType;
+      const documentType = String(
+        req.body?.documentType ?? '',
+      ) as EImportDocumentType;
       if (!Object.values(EImportDocumentType).includes(documentType)) {
         throw {
           status: 400,
           errorCode: EErrorCode.FIELD_INVALID,
           message: 'documentType is required',
-        } as IThrowedError;
+        } as IDomainError;
       }
 
       const file = resolveUploadedPdf(req);
       let fileBuffer: Buffer | undefined =
-        file?.buffer && file.buffer.length ? Buffer.from(file.buffer) : undefined;
+        file?.buffer && file.buffer.length
+          ? Buffer.from(file.buffer)
+          : undefined;
 
       if (!fileBuffer?.length && file?.path) {
         const { readFileSync } = await import('fs');
@@ -82,7 +86,7 @@ export class StatementImportController implements IController {
           status: 400,
           errorCode: EErrorCode.IMPORT_INVALID_PDF,
           message: 'PDF file is required',
-        } as IThrowedError;
+        } as IDomainError;
       }
 
       const result = await this.statementImportService.analyze(req.userId!, {
@@ -92,16 +96,19 @@ export class StatementImportController implements IController {
       });
       res.status(200).json(result);
     } catch (error) {
-      handleTranslatedError(error, ErrorCatalog, res);
+      respondWithError(error, res);
     }
   };
 
   confirmImport = async (req: Request, res: Response): Promise<void> => {
     try {
-      const result = await this.statementImportService.confirm(req.userId!, req.body);
+      const result = await this.statementImportService.confirm(
+        req.userId!,
+        req.body,
+      );
       res.status(201).json(result);
     } catch (error) {
-      handleTranslatedError(error, ErrorCatalog, res);
+      respondWithError(error, res);
     }
   };
 

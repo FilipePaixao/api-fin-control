@@ -1,24 +1,27 @@
-import { IUserRepositoryRead } from '../repository/user.repository.read';
-import { IUserRepositoryWrite } from '../repository/user.repository.write';
-import { IConversationService } from '../../agent/interfaces/conversation.service.interface';
 import { ECurrency } from '../entity/enums/ECurrency';
-import { EInvestmentProfile } from '../entity/enums/EInvestmentProfile';
-import { ELivingSituation } from '../entity/enums/ELivingSituation';
 import { IAddress } from '../entity/interfaces/address.interface';
 import { ISalary } from '../entity/interfaces/salary.interface';
-import { IOnboardingStatus } from '../entity/interfaces/user-profile.interface';
-import { IUser } from '../entity/interfaces/user.interface';
+import {
+  IOnboardingStatus,
+  IUserProfile,
+} from '../entity/interfaces/user-profile.interface';
+import { IUser, IUserPublicProfile } from '../entity/interfaces/user.interface';
+import { IUserRepositoryRead } from '../repository/user.repository.read';
+import { IUserRepositoryWrite } from '../repository/user.repository.write';
 
-export interface IParamsCreateUser {
-  id: string;
-  name: string;
-  email: string;
+export interface IUserServiceDependencies {
+  userRepositoryRead: IUserRepositoryRead;
+  userRepositoryWrite: IUserRepositoryWrite;
+}
+
+export type ICreateUserInput = Pick<IUser, 'id' | 'name' | 'email'> & {
   createdAt?: Date;
-}
+};
 
-export interface IParamsUpdateUser {
-  userData: Partial<IUser>;
-}
+export type IUpdateProfileInput = Pick<
+  IUserProfile,
+  'occupationArea' | 'investmentProfile' | 'livingSituation'
+>;
 
 export interface IUpdateSalaryInput {
   amount: number;
@@ -27,42 +30,22 @@ export interface IUpdateSalaryInput {
   source?: string;
 }
 
-export interface IUpdateProfileAddressInput {
-  zipCode: string;
-  street: string;
-  neighborhood: string;
-  city: string;
-  state: string;
-  number: string;
-  complement?: string;
-}
-
-export interface IUpdateProfileInput {
-  occupationArea?: string;
-  investmentProfile?: EInvestmentProfile;
-  livingSituation?: ELivingSituation;
-}
-
-export interface IParamsUserService {
-  userRepositoryRead: IUserRepositoryRead;
-  userRepositoryWrite: IUserRepositoryWrite;
-  conversationService?: IConversationService;
-}
-
 export interface IUserService {
-  createUser(params: IParamsCreateUser): Promise<IUser>;
+  createUser(input: ICreateUserInput): Promise<IUser>;
+  listUsers(filter?: Partial<IUser>): Promise<IUser[]>;
   getUserById(id: string): Promise<IUser>;
   getUserByEmail(email: string): Promise<IUser>;
-  updateUserById(id: string, params: IParamsUpdateUser): Promise<IUser>;
+  updateUserById(id: string, changes: Partial<IUser>): Promise<IUser>;
   deleteUserById(id: string): Promise<IUser>;
-  listUsers(filter: Partial<IUser>): Promise<IUser[]>;
-  updateSalary(userId: string, params: IUpdateSalaryInput): Promise<ISalary>;
-  getAuthenticatedProfile(userId: string): Promise<Omit<IUser, 'passwordHash'>>;
-  updateProfileAddress(
+
+  getAuthenticatedProfile(userId: string): Promise<IUserPublicProfile>;
+  updateSalary(userId: string, input: IUpdateSalaryInput): Promise<ISalary>;
+  updateProfileAddress(userId: string, input: IAddress): Promise<IAddress>;
+  updateProfile(
     userId: string,
-    params: IUpdateProfileAddressInput,
-  ): Promise<IAddress>;
-  updateProfile(userId: string, params: IUpdateProfileInput): Promise<IUser['profile']>;
+    input: IUpdateProfileInput,
+  ): Promise<IUserProfile | undefined>;
+
   getOnboardingStatus(userId: string): Promise<IOnboardingStatus>;
   completeOnboarding(userId: string): Promise<IOnboardingStatus>;
 }

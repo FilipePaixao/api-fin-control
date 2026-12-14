@@ -1,5 +1,5 @@
 import supertest from 'supertest';
-import { app } from '../../../../../jest/setup-integration-tests';
+import { app } from '../../helpers/app.helper';
 import { EExpenseCategory } from '../../../../domain/expense/entity/enums/EExpenseCategory';
 import { EExpenseStatus } from '../../../../domain/expense/entity/enums/EExpenseStatus';
 import { EPaymentMethod } from '../../../../domain/expense/entity/enums/EPaymentMethod';
@@ -16,7 +16,7 @@ describe('When paying an expense by id from the owner user', () => {
       referenceMonth: '2026-06',
     });
 
-    const response = await supertest(app.app)
+    const response = await supertest(app)
       .patch(`/api/expenses/${createdExpense.body.id as string}/pay`)
       .set('Authorization', `Bearer ${owner.token}`)
       .send({
@@ -43,7 +43,7 @@ describe('When paying an expense by id from another user', () => {
       referenceMonth: '2026-06',
     });
 
-    const response = await supertest(app.app)
+    const response = await supertest(app)
       .patch(`/api/expenses/${createdExpense.body.id as string}/pay`)
       .set('Authorization', `Bearer ${intruder.token}`)
       .send({ paymentMethod: EPaymentMethod.CREDIT_CARD });

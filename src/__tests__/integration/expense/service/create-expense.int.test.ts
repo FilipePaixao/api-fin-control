@@ -1,7 +1,7 @@
+import { localDatabase } from '../../../../infraestructure/db/local/local-database';
 import { ExpenseServiceFactory } from '../../../../configuration/factory/expense.service.factory';
 import { EExpenseCategory } from '../../../../domain/expense/entity/enums/EExpenseCategory';
 import { EExpenseStatus } from '../../../../domain/expense/entity/enums/EExpenseStatus';
-import { ExpenseModel } from '../../../../infraestructure/db/mongo/models/expense.model';
 import { createAuthenticatedUser } from '../../helpers/auth.helper';
 
 const expenseService = ExpenseServiceFactory.create();
@@ -18,7 +18,9 @@ describe('When creating an expense through service with valid payload', () => {
       referenceMonth: '2026-06',
     });
 
-    const persistedExpense = await ExpenseModel.findOne({ id: createdExpense.id });
+    const persistedExpense = localDatabase.expenses.findOne({
+      id: createdExpense.id,
+    });
 
     expect(createdExpense).toMatchObject({
       userId: user.id,

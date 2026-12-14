@@ -1,49 +1,36 @@
-import { NextFunction, Request, Response, RequestHandler } from 'express';
-import { handleTranslatedError } from '@sauvvitech/st-packages';
+import { RequestHandler } from 'express';
 import { IAuthTokenProvider } from '../../domain/auth/interfaces/auth-token-provider.interface';
+import { IDomainError } from '../../domain/common/errors/domain-error';
 import { EErrorCode } from '../../domain/common/errors/enums/EErrorCode';
-import { ErrorCatalog } from '../../infraestructure/i18n/error-catalog';
+import { respondWithError } from '../http/respond-with-error';
+
+const BEARER_PREFIX = 'Bearer ';
 
 export function createAuthenticateMiddleware(
   authTokenProvider: IAuthTokenProvider,
 ): RequestHandler {
-  return (req: Request, res: Response, next: NextFunction): void => {
-    const authorizationHeader = req.headers.authorization;
-
-    if (!authorizationHeader?.startsWith('Bearer ')) {
-      handleTranslatedError(
-        {
-          status: 401,
-          errorCode: EErrorCode.AUTH_UNAUTHORIZED,
-          message: 'Missing or invalid authorization header',
-        },
-        ErrorCatalog,
-        res,
-      );
-      return;
-    }
-
-    const accessToken = authorizationHeader.slice('Bearer '.length).trim();
+  return (req, res, next) => {
+    const header = req.headers.authorization ?? '';
+    const accessToken = header.startsWith(BEARER_PREFIX)
+      ? header.slice(BEARER_PREFIX.length).trim()
+      : '';
 
     if (!accessToken) {
-      handleTranslatedError(
-        {
-          status: 401,
-          errorCode: EErrorCode.AUTH_UNAUTHORIZED,
-          message: 'Missing access token',
-        },
-        ErrorCatalog,
-        res,
-      );
+      const unauthorized: IDomainError = {
+        status: 401,
+        errorCode: EErrorCode.AUTH_UNAUTHORIZED,
+        message: 'Missing bearer token',
+      };
+      respondWithError(unauthorized, res);
       return;
     }
 
     try {
-      const payload = authTokenProvider.verifyAccessToken(accessToken);
-      req.userId = payload.sub;
-      next();
+      req.userId = authTokenProvider.verifyAccessToken(accessToken).sub;
     } catch (error) {
-      handleTranslatedError(error, ErrorCatalog, res);
+      respondWithError(error, res);
+      return;
     }
+    next();
   };
 }

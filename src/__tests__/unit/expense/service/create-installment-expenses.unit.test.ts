@@ -13,13 +13,13 @@ function createCreditCardRepositoryReadMock(
     findById: jest.fn().mockResolvedValue(
       card === null
         ? null
-        : card ?? {
+        : (card ?? {
             id: 'card-1',
             userId: 'user-1',
-            name: 'Nubank',
+            name: 'Cartão Exemplo',
             createdAt: new Date(),
             updatedAt: new Date(),
-          },
+          }),
     ),
     listByUserId: jest.fn().mockResolvedValue([]),
   };
@@ -29,7 +29,9 @@ describe('When creating installment expenses', () => {
   it('Should create all installments with shared group id', async () => {
     const expenseRepositoryRead = createExpenseRepositoryReadMock();
     const expenseRepositoryWrite = createExpenseRepositoryWriteMock({
-      createManyExpenses: jest.fn().mockImplementation(async (expenses) => expenses),
+      createManyExpenses: jest
+        .fn()
+        .mockImplementation(async (expenses) => expenses),
     });
     const expenseService = new ExpenseService({
       expenseRepositoryRead,
@@ -56,12 +58,14 @@ describe('When creating installment expenses', () => {
   it('Should attach creditCardId to every installment when card belongs to user', async () => {
     const expenseRepositoryRead = createExpenseRepositoryReadMock();
     const expenseRepositoryWrite = createExpenseRepositoryWriteMock({
-      createManyExpenses: jest.fn().mockImplementation(async (expenses) => expenses),
+      createManyExpenses: jest
+        .fn()
+        .mockImplementation(async (expenses) => expenses),
     });
     const creditCardRepositoryRead = createCreditCardRepositoryReadMock({
       id: 'card-1',
       userId: 'user-1',
-      name: 'Nubank',
+      name: 'Cartão Exemplo',
     });
     const expenseService = new ExpenseService({
       expenseRepositoryRead,
@@ -80,7 +84,9 @@ describe('When creating installment expenses', () => {
     });
 
     expect(result).toHaveLength(3);
-    expect(result.every((expense) => expense.creditCardId === 'card-1')).toBe(true);
+    expect(result.every((expense) => expense.creditCardId === 'card-1')).toBe(
+      true,
+    );
   });
 
   it('Should reject creditCardId that does not belong to the user', async () => {
@@ -89,7 +95,7 @@ describe('When creating installment expenses', () => {
     const creditCardRepositoryRead = createCreditCardRepositoryReadMock({
       id: 'card-1',
       userId: 'other-user',
-      name: 'Nubank',
+      name: 'Cartão Exemplo',
     });
     const expenseService = new ExpenseService({
       expenseRepositoryRead,

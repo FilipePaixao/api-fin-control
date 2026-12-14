@@ -1,8 +1,7 @@
 import { Request, RequestHandler, Response, Router } from 'express';
-import { handleTranslatedError } from '@sauvvitech/st-packages';
-import { IController } from '../../domain/server/interfaces/IController';
+import { respondWithError } from '../http/respond-with-error';
+import { IController } from '../server/controller.interface';
 import { IAddressService } from '../../domain/address/interfaces/address.service.interface';
-import { ErrorCatalog } from '../../infraestructure/i18n/error-catalog';
 
 export class AddressController implements IController {
   router: Router;
@@ -32,10 +31,12 @@ export class AddressController implements IController {
     res: Response,
   ): Promise<void> => {
     try {
-      const address = await this.addressService.lookupZipCode(req.params.zipCode);
+      const address = await this.addressService.lookupZipCode(
+        req.params.zipCode,
+      );
       res.status(200).json(address);
     } catch (error) {
-      handleTranslatedError(error, ErrorCatalog, res);
+      respondWithError(error, res);
     }
   };
 

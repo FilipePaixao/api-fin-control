@@ -1,10 +1,14 @@
-import { Types } from 'mongoose';
+import { generateId } from '../../domain/common/utils/generate-id';
 import { IUser } from '../../domain/user/entity/interfaces/user.interface';
 
-export const validUserMock = (override?: Partial<IUser>): IUser => ({
-  id: new Types.ObjectId().toHexString(),
-  name: 'Almera dos Codes',
-  email: override?.email ?? `almera.codes+${Date.now()}@email.com`,
-  createdAt: new Date(),
-  ...override,
-});
+/** Fictional user. The id is part of the email, so emails never collide. */
+export function validUserMock(override: Partial<IUser> = {}): IUser {
+  const id = override.id ?? generateId();
+  return {
+    id,
+    name: 'Bento Exemplo',
+    email: `bento.${id}@example.com`,
+    createdAt: new Date('2026-01-10T12:00:00.000Z'),
+    ...override,
+  };
+}

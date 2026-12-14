@@ -1,4 +1,4 @@
-import { Types } from 'mongoose';
+import { generateId } from '../../../../domain/common/utils/generate-id';
 import { EDocumentType } from '../../../../domain/user/entity/enums/EDocumentType';
 import { ECurrency } from '../../../../domain/user/entity/enums/ECurrency';
 import {
@@ -8,16 +8,16 @@ import {
 
 describe('when validating user entity', () => {
   const baseUser = {
-    id: new Types.ObjectId().toHexString(),
-    name: 'Filipe Paixão',
-    email: 'filipe@email.com',
+    id: generateId(),
+    name: 'Marina Teste',
+    email: 'marina@example.com',
     createdAt: new Date(),
   };
 
   it('should create a valid user with required fields', () => {
     const user = new UserServiceEntity(baseUser);
-    expect(user.name).toBe('Filipe Paixão');
-    expect(user.email).toBe('filipe@email.com');
+    expect(user.name).toBe('Marina Teste');
+    expect(user.email).toBe('marina@example.com');
   });
 
   it('should reject invalid email', () => {
@@ -79,21 +79,21 @@ describe('when validating user entity', () => {
 describe('when validating register user entity', () => {
   it('should validate strong password and document', () => {
     const entity = new RegisterUserServiceEntity({
-      name: 'Filipe Paixão',
-      email: 'filipe@email.com',
+      name: 'Marina Teste',
+      email: 'marina@example.com',
       password: 'StrongPassword123',
       passwordHash: 'hashed',
       document: { type: EDocumentType.CPF, value: '12345678901' },
       age: 25,
     });
-    expect(entity.email).toBe('filipe@email.com');
+    expect(entity.email).toBe('marina@example.com');
   });
 
   it('should reject weak password', () => {
     expect(() =>
       RegisterUserServiceEntity.validateRegisterInput({
-        name: 'Filipe',
-        email: 'filipe@email.com',
+        name: 'Marina',
+        email: 'marina@example.com',
         password: 'weak',
         document: { type: EDocumentType.CPF, value: '12345678901' },
       }),

@@ -1,17 +1,19 @@
 import { Request, RequestHandler, Response, Router } from 'express';
-import { handleTranslatedError } from '@sauvvitech/st-packages';
-import { IController } from '../../domain/server/interfaces/IController';
+import { respondWithError } from '../http/respond-with-error';
+import { IController } from '../server/controller.interface';
 import { EIncomeCategory } from '../../domain/income/entity/enums/EIncomeCategory';
 import { EIncomeStatus } from '../../domain/income/entity/enums/EIncomeStatus';
 import { IncomeService } from '../../domain/income/service/income.service';
-import { ErrorCatalog } from '../../infraestructure/i18n/error-catalog';
 
 export class IncomeController implements IController {
   router: Router;
   private readonly incomeService: IncomeService;
   private readonly authenticateMiddleware: RequestHandler;
 
-  constructor(incomeService: IncomeService, authenticateMiddleware: RequestHandler) {
+  constructor(
+    incomeService: IncomeService,
+    authenticateMiddleware: RequestHandler,
+  ) {
     this.incomeService = incomeService;
     this.authenticateMiddleware = authenticateMiddleware;
     this.router = Router();
@@ -19,11 +21,27 @@ export class IncomeController implements IController {
   }
 
   initRoutes() {
-    this.router.post('/incomes', this.authenticateMiddleware, this.createIncome);
+    this.router.post(
+      '/incomes',
+      this.authenticateMiddleware,
+      this.createIncome,
+    );
     this.router.get('/incomes', this.authenticateMiddleware, this.getIncomes);
-    this.router.get('/incomes/:id', this.authenticateMiddleware, this.getIncomeById);
-    this.router.put('/incomes/:id', this.authenticateMiddleware, this.updateIncome);
-    this.router.delete('/incomes/:id', this.authenticateMiddleware, this.deleteIncome);
+    this.router.get(
+      '/incomes/:id',
+      this.authenticateMiddleware,
+      this.getIncomeById,
+    );
+    this.router.put(
+      '/incomes/:id',
+      this.authenticateMiddleware,
+      this.updateIncome,
+    );
+    this.router.delete(
+      '/incomes/:id',
+      this.authenticateMiddleware,
+      this.deleteIncome,
+    );
     this.router.patch(
       '/incomes/:id/receive',
       this.authenticateMiddleware,
@@ -35,11 +53,13 @@ export class IncomeController implements IController {
     try {
       const createdIncome = await this.incomeService.createIncome(req.userId!, {
         ...req.body,
-        receivedAt: req.body.receivedAt ? new Date(req.body.receivedAt) : undefined,
+        receivedAt: req.body.receivedAt
+          ? new Date(req.body.receivedAt)
+          : undefined,
       });
       res.status(201).json(createdIncome);
     } catch (error) {
-      handleTranslatedError(error, ErrorCatalog, res);
+      respondWithError(error, res);
     }
   };
 
@@ -52,7 +72,7 @@ export class IncomeController implements IController {
       });
       res.status(200).json(incomes);
     } catch (error) {
-      handleTranslatedError(error, ErrorCatalog, res);
+      respondWithError(error, res);
     }
   };
 
@@ -61,10 +81,13 @@ export class IncomeController implements IController {
     res: Response,
   ): Promise<void> => {
     try {
-      const income = await this.incomeService.getIncomeById(req.userId!, req.params.id);
+      const income = await this.incomeService.getIncomeById(
+        req.userId!,
+        req.params.id,
+      );
       res.status(200).json(income);
     } catch (error) {
-      handleTranslatedError(error, ErrorCatalog, res);
+      respondWithError(error, res);
     }
   };
 
@@ -78,12 +101,14 @@ export class IncomeController implements IController {
         req.params.id,
         {
           ...req.body,
-          receivedAt: req.body.receivedAt ? new Date(req.body.receivedAt) : undefined,
+          receivedAt: req.body.receivedAt
+            ? new Date(req.body.receivedAt)
+            : undefined,
         },
       );
       res.status(200).json(updatedIncome);
     } catch (error) {
-      handleTranslatedError(error, ErrorCatalog, res);
+      respondWithError(error, res);
     }
   };
 
@@ -95,22 +120,27 @@ export class IncomeController implements IController {
       await this.incomeService.deleteIncomeById(req.userId!, req.params.id);
       res.status(204).send();
     } catch (error) {
-      handleTranslatedError(error, ErrorCatalog, res);
+      respondWithError(error, res);
     }
   };
 
-  receiveIncome = async (req: Request<{ id: string }>, res: Response): Promise<void> => {
+  receiveIncome = async (
+    req: Request<{ id: string }>,
+    res: Response,
+  ): Promise<void> => {
     try {
       const receivedIncome = await this.incomeService.receiveIncomeById(
         req.userId!,
         req.params.id,
         {
-          receivedAt: req.body.receivedAt ? new Date(req.body.receivedAt) : undefined,
+          receivedAt: req.body.receivedAt
+            ? new Date(req.body.receivedAt)
+            : undefined,
         },
       );
       res.status(200).json(receivedIncome);
     } catch (error) {
-      handleTranslatedError(error, ErrorCatalog, res);
+      respondWithError(error, res);
     }
   };
 

@@ -14,17 +14,20 @@ describe('When updating user profile fields in UserService', () => {
   it('Should persist profile fields step by step after address is saved', async () => {
     const registered = await authService.registerUser({
       name: 'Profile Persist User',
-      email: `profile.persist.${Date.now()}@email.com`,
+      email: `profile.persist.${Date.now()}@example.com`,
       password: 'StrongPassword123',
-      document: { type: EDocumentType.CPF, value: `${Date.now()}`.slice(-11).padStart(11, '0') },
+      document: {
+        type: EDocumentType.CPF,
+        value: `${Date.now()}`.slice(-11).padStart(11, '0'),
+      },
     });
 
     await userService.updateProfileAddress(registered.user.id, {
-      zipCode: '01310100',
-      street: 'Avenida Paulista',
-      neighborhood: 'Bela Vista',
-      city: 'São Paulo',
-      state: 'SP',
+      zipCode: '00110000',
+      street: 'Avenida das Marés',
+      neighborhood: 'Cais Novo',
+      city: 'Porto Aurora',
+      state: 'AX',
       number: '100',
     });
 
@@ -57,9 +60,12 @@ describe('When updating user profile fields in UserService', () => {
   it('Should reject profile updates outside the current verification status', async () => {
     const registered = await authService.registerUser({
       name: 'Profile Guard User',
-      email: `profile.guard.${Date.now()}@email.com`,
+      email: `profile.guard.${Date.now()}@example.com`,
       password: 'StrongPassword123',
-      document: { type: EDocumentType.CPF, value: `${Date.now()}1`.slice(-11).padStart(11, '0') },
+      document: {
+        type: EDocumentType.CPF,
+        value: `${Date.now()}1`.slice(-11).padStart(11, '0'),
+      },
     });
 
     await expect(

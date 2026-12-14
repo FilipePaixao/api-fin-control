@@ -1,7 +1,7 @@
+import { localDatabase } from '../../../../infraestructure/db/local/local-database';
 import supertest from 'supertest';
-import { app } from '../../../../../jest/setup-integration-tests';
+import { app } from '../../helpers/app.helper';
 import { ECurrency } from '../../../../domain/user/entity/enums/ECurrency';
-import { UserModel } from '../../../../infraestructure/db/mongo/models/user.model';
 import { createAuthenticatedUser } from '../../../integration/helpers/auth.helper';
 
 describe('when updating authenticated user salary', () => {
@@ -14,12 +14,12 @@ describe('when updating authenticated user salary', () => {
       source: 'Main job',
     };
 
-    const { body, statusCode } = await supertest(app.app)
+    const { body, statusCode } = await supertest(app)
       .put('/api/users/me/salary')
       .set('Authorization', `Bearer ${token}`)
       .send(payload);
 
-    const userInDatabase = await UserModel.findOne({ id: user.id });
+    const userInDatabase = localDatabase.users.findOne({ id: user.id });
 
     expect(statusCode).toBe(200);
     expect(body).toMatchObject({
@@ -35,10 +35,12 @@ describe('when updating authenticated user salary', () => {
   });
 
   it('should return unauthorized when access token is missing', async () => {
-    const { statusCode } = await supertest(app.app).put('/api/users/me/salary').send({
-      amount: 1000,
-      currency: ECurrency.BRL,
-    });
+    const { statusCode } = await supertest(app)
+      .put('/api/users/me/salary')
+      .send({
+        amount: 1000,
+        currency: ECurrency.BRL,
+      });
 
     expect(statusCode).toBe(401);
   });

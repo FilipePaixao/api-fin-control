@@ -27,7 +27,11 @@ export class CreditCardEntity implements ICreditCard {
   }
 
   static validateCreateInput(
-    input: Partial<ICreditCard> & { userId?: string; name?: string; lastFourDigits?: string },
+    input: Partial<ICreditCard> & {
+      userId?: string;
+      name?: string;
+      lastFourDigits?: string;
+    },
   ): void {
     if (!input.userId?.trim()) {
       throw new Error('User ID is required');

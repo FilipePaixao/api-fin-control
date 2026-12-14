@@ -1,3 +1,4 @@
+import { localDatabase } from '../../../infraestructure/db/local/local-database';
 import { IUser } from '../../../domain/user/entity/interfaces/user.interface';
 import { EDocumentType } from '../../../domain/user/entity/enums/EDocumentType';
 import {
@@ -6,7 +7,6 @@ import {
 } from '../../../domain/auth/interfaces/auth.service.interface';
 import { AuthServiceFactory } from '../../../configuration/factory/auth.service.factory';
 import { validUserMock } from '../../__mocks__/user.mock';
-import { UserModel } from '../../../infraestructure/db/mongo/models/user.model';
 import { JwtTokenProvider } from '../../../infraestructure/security/jwt-token.provider';
 
 export function uniqueRegisterPayload(
@@ -15,7 +15,7 @@ export function uniqueRegisterPayload(
   const uniqueSuffix = `${Date.now()}${Math.floor(Math.random() * 1000)}`;
   return {
     name: 'Test User',
-    email: `test.user.${uniqueSuffix}@email.com`,
+    email: `test.user.${uniqueSuffix}@example.com`,
     password: 'StrongPassword123',
     document: {
       type: EDocumentType.CPF,
@@ -41,7 +41,7 @@ export async function createAuthenticatedUser(
   override: Partial<IUser> = {},
 ): Promise<{ user: IUser; token: string }> {
   const user = validUserMock(override);
-  await UserModel.create(user);
+  localDatabase.users.insert(user);
 
   const tokenProvider = new JwtTokenProvider();
   const token = tokenProvider.generateAccessToken(user.id).token;

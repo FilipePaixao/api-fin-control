@@ -16,27 +16,33 @@ describe('When updating a user by id that exists', () => {
     const userRepositoryWrite = createUserRepositoryWriteMock({
       updateUserById: jest.fn().mockResolvedValue(updatedUser),
     });
-    const userService = new UserService({ userRepositoryRead, userRepositoryWrite });
+    const userService = new UserService({
+      userRepositoryRead,
+      userRepositoryWrite,
+    });
 
     const user = await userService.updateUserById(userData.id, {
-      userData: { name: 'Updated Name' },
+      name: 'Updated Name',
     });
 
     expect(user.name).toBe('Updated Name');
-    expect(userRepositoryWrite.updateUserById).toHaveBeenCalledWith(userData.id, {
-      name: 'Updated Name',
-    });
+    expect(userRepositoryWrite.updateUserById).toHaveBeenCalledWith(
+      userData.id,
+      {
+        name: 'Updated Name',
+      },
+    );
   });
 
   it('Should merge partial profile with existing profile before persisting', async () => {
     const userData = validUserMock({
       profile: {
         address: {
-          zipCode: '01310100',
-          street: 'Avenida Paulista',
-          neighborhood: 'Bela Vista',
-          city: 'São Paulo',
-          state: 'SP',
+          zipCode: '00110000',
+          street: 'Avenida das Marés',
+          neighborhood: 'Cais Novo',
+          city: 'Porto Aurora',
+          state: 'AX',
           number: '100',
         },
       },
@@ -45,26 +51,32 @@ describe('When updating a user by id that exists', () => {
       findUserById: jest.fn().mockResolvedValue(userData),
     });
     const userRepositoryWrite = createUserRepositoryWriteMock({
-      updateUserById: jest.fn().mockImplementation((_id, data) =>
-        Promise.resolve({ ...userData, ...data }),
-      ),
+      updateUserById: jest
+        .fn()
+        .mockImplementation((_id, data) =>
+          Promise.resolve({ ...userData, ...data }),
+        ),
     });
-    const userService = new UserService({ userRepositoryRead, userRepositoryWrite });
+    const userService = new UserService({
+      userRepositoryRead,
+      userRepositoryWrite,
+    });
 
     await userService.updateUserById(userData.id, {
-      userData: {
-        profile: {
-          occupationArea: 'Tecnologia',
-        },
-      },
-    });
-
-    expect(userRepositoryWrite.updateUserById).toHaveBeenCalledWith(userData.id, {
       profile: {
-        address: userData.profile?.address,
         occupationArea: 'Tecnologia',
       },
     });
+
+    expect(userRepositoryWrite.updateUserById).toHaveBeenCalledWith(
+      userData.id,
+      {
+        profile: {
+          address: userData.profile?.address,
+          occupationArea: 'Tecnologia',
+        },
+      },
+    );
   });
 });
 
@@ -74,10 +86,15 @@ describe('When updating a user by id that does not exist', () => {
       findUserById: jest.fn().mockResolvedValue(null),
     });
     const userRepositoryWrite = createUserRepositoryWriteMock();
-    const userService = new UserService({ userRepositoryRead, userRepositoryWrite });
+    const userService = new UserService({
+      userRepositoryRead,
+      userRepositoryWrite,
+    });
 
     await expect(
-      userService.updateUserById('missing-id', { userData: { name: 'Updated' } }),
+      userService.updateUserById('missing-id', {
+        name: 'Updated',
+      }),
     ).rejects.toMatchObject({
       status: 404,
       errorCode: EErrorCode.RESOURCE_NOT_FOUND,

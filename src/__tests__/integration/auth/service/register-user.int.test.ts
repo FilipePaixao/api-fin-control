@@ -22,7 +22,9 @@ describe('When registering user with a valid payload in AuthService', () => {
       expiresIn: expect.any(Number),
       onboardingRequired: true,
     });
-    expect((registeredUser.user as { passwordHash?: string }).passwordHash).toBeUndefined();
+    expect(
+      (registeredUser.user as { passwordHash?: string }).passwordHash,
+    ).toBeUndefined();
   });
 });
 

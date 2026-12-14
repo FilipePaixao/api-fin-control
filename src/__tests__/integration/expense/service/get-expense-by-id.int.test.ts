@@ -40,7 +40,10 @@ describe('When getting expense by id through service from another user', () => {
     });
 
     await expect(
-      expenseService.getExpenseById(intruder.user.id, createdExpense.body.id as string),
+      expenseService.getExpenseById(
+        intruder.user.id,
+        createdExpense.body.id as string,
+      ),
     ).rejects.toMatchObject({
       status: 404,
       errorCode: EErrorCode.RESOURCE_NOT_FOUND,

@@ -1,77 +1,31 @@
-import { IThrowedError, serviceLogErrorHandler } from '@sauvvitech/st-packages';
-import { EErrorCode } from '../../../domain/common/errors/enums/EErrorCode';
 import { ICreditCard } from '../../../domain/credit-card/entity/interfaces/credit-card.interface';
 import { ICreditCardRepositoryWrite } from '../../../domain/credit-card/repository/credit-card.repository.write';
-import { CreditCardModel } from '../../db/mongo/models/credit-card.model';
-import { dbToInternal, internalToDb } from './adapters/credit-card.adapter';
+import { localDatabase } from '../../db/local/local-database';
+import { guardPersistence } from '../persistence-guard';
 
 export class CreditCardRepositoryWrite implements ICreditCardRepositoryWrite {
-  async create(card: ICreditCard): Promise<ICreditCard> {
-    try {
-      const created = await CreditCardModel.create(internalToDb(card));
-      return dbToInternal(created);
-    } catch (error: any) {
-      serviceLogErrorHandler(error, {
-        eventName: 'CreditCardRepositoryWrite.create',
-        eventData: { cardId: card.id, userId: card.userId },
-      });
-      throw {
-        status: 500,
-        errorCode: EErrorCode.DATABASE_ERROR,
-      } as IThrowedError;
-    }
+  constructor(private readonly cards = localDatabase.creditCards) {}
+
+  create(card: ICreditCard): Promise<ICreditCard> {
+    return guardPersistence('creditCards.create', () =>
+      this.cards.insert(card),
+    );
   }
 
-  async updateById(
+  updateById(
     id: string,
     payload: Partial<ICreditCard>,
   ): Promise<ICreditCard | null> {
-    try {
-      const unset: Record<string, 1> = {};
-      const set: Record<string, unknown> = { ...payload };
-
-      if (
-        Object.prototype.hasOwnProperty.call(payload, 'lastFourDigits') &&
-        (payload.lastFourDigits === undefined || payload.lastFourDigits === '')
-      ) {
-        delete set.lastFourDigits;
-        unset.lastFourDigits = 1;
-      }
-
-      const update: Record<string, unknown> = { $set: set };
-      if (Object.keys(unset).length) {
-        update.$unset = unset;
-      }
-
-      const updated = await CreditCardModel.findOneAndUpdate({ id }, update, {
-        new: true,
-      });
-      return updated ? dbToInternal(updated) : null;
-    } catch (error: any) {
-      serviceLogErrorHandler(error, {
-        eventName: 'CreditCardRepositoryWrite.updateById',
-        eventData: { id },
-      });
-      throw {
-        status: 500,
-        errorCode: EErrorCode.DATABASE_ERROR,
-      } as IThrowedError;
-    }
+    const clearsDigits = 'lastFourDigits' in payload && !payload.lastFourDigits;
+    return guardPersistence('creditCards.update', () =>
+      this.cards.update(id, payload, clearsDigits ? ['lastFourDigits'] : []),
+    );
   }
 
-  async deleteById(id: string): Promise<ICreditCard | null> {
-    try {
-      const deleted = await CreditCardModel.findOneAndDelete({ id });
-      return deleted ? dbToInternal(deleted) : null;
-    } catch (error: any) {
-      serviceLogErrorHandler(error, {
-        eventName: 'CreditCardRepositoryWrite.deleteById',
-        eventData: { id },
-      });
-      throw {
-        status: 500,
-        errorCode: EErrorCode.DATABASE_ERROR,
-      } as IThrowedError;
-    }
+  deleteById(id: string): Promise<ICreditCard | null> {
+    return guardPersistence(
+      'creditCards.delete',
+      () => this.cards.remove({ id })[0] ?? null,
+    );
   }
 }

@@ -1,0 +1,22 @@
+{
+  "notice": "Synthetic data. Cities, states, streets, zip codes and prices are fictional.",
+  "referencePeriod": "2026-01",
+  "nationalAverage": { "city": "National average", "state": "--", "rentPerM2": 40, "costOfLivingIndex": 100, "costBreakdown": { "housing": 1, "food": 1, "transport": 1 } },
+  "cities": [
+    { "city": "Porto Aurora", "state": "AX", "rentPerM2": 60, "costOfLivingIndex": 140, "costBreakdown": { "housing": 1.5, "food": 1.2, "transport": 1.3 } },
+    { "city": "Vila Cobalto", "state": "AX", "rentPerM2": 45, "costOfLivingIndex": 112, "costBreakdown": { "housing": 1.15, "food": 1.05, "transport": 1.1 } },
+    { "city": "Serra Lilás", "state": "LX", "rentPerM2": 32, "costOfLivingIndex": 88, "costBreakdown": { "housing": 0.85, "food": 0.9, "transport": 0.92 } },
+    { "city": "Campo Âmbar", "state": "NX", "rentPerM2": 25, "costOfLivingIndex": 80, "costBreakdown": { "housing": 0.75, "food": 0.86, "transport": 0.84 } }
+  ],
+  "stateAverages": [
+    { "city": "State average", "state": "AX", "rentPerM2": 48, "costOfLivingIndex": 118, "costBreakdown": { "housing": 1.2, "food": 1.08, "transport": 1.12 } },
+    { "city": "State average", "state": "LX", "rentPerM2": 30, "costOfLivingIndex": 86, "costBreakdown": { "housing": 0.82, "food": 0.9, "transport": 0.9 } }
+  ],
+  "zipCodePrefixes": [
+    { "prefix": "00110", "street": "Avenida das Marés", "neighborhood": "Cais Novo", "city": "Porto Aurora", "state": "AX", "rent": { "average": 70, "median": 68, "support": 120, "fallbackLevel": "zipcode" } },
+    { "prefix": "00120", "street": "Rua do Farol", "neighborhood": "Mirante", "city": "Porto Aurora", "state": "AX", "rent": { "average": 64, "median": 62, "support": 45, "fallbackLevel": "neighborhood" } },
+    { "prefix": "00210", "street": "Rua dos Teares", "neighborhood": "Centro", "city": "Vila Cobalto", "state": "AX" },
+    { "prefix": "00310", "street": "Alameda das Pedras", "neighborhood": "Jardim Alto", "city": "Serra Lilás", "state": "LX" },
+    { "prefix": "00410", "street": "Estrada do Trigo", "neighborhood": "Lagoa Seca", "city": "Campo Âmbar", "state": "NX" }
+  ]
+}

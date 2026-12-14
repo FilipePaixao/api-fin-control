@@ -1,7 +1,7 @@
+import { localDatabase } from '../../../../infraestructure/db/local/local-database';
 import { ExpenseServiceFactory } from '../../../../configuration/factory/expense.service.factory';
 import { EErrorCode } from '../../../../domain/common/errors/enums/EErrorCode';
 import { EExpenseCategory } from '../../../../domain/expense/entity/enums/EExpenseCategory';
-import { ExpenseModel } from '../../../../infraestructure/db/mongo/models/expense.model';
 import { createAuthenticatedUser } from '../../helpers/auth.helper';
 import { createExpenseViaApi } from '../../helpers/expense.helper';
 
@@ -17,9 +17,12 @@ describe('When deleting expense by id through service from owner user', () => {
       referenceMonth: '2026-06',
     });
 
-    await expenseService.deleteExpenseById(owner.user.id, createdExpense.body.id as string);
+    await expenseService.deleteExpenseById(
+      owner.user.id,
+      createdExpense.body.id as string,
+    );
 
-    const persistedExpense = await ExpenseModel.findOne({
+    const persistedExpense = localDatabase.expenses.findOne({
       id: createdExpense.body.id as string,
     });
 
@@ -39,7 +42,10 @@ describe('When deleting expense by id through service from another user', () => 
     });
 
     await expect(
-      expenseService.deleteExpenseById(intruder.user.id, createdExpense.body.id as string),
+      expenseService.deleteExpenseById(
+        intruder.user.id,
+        createdExpense.body.id as string,
+      ),
     ).rejects.toMatchObject({
       status: 404,
       errorCode: EErrorCode.RESOURCE_NOT_FOUND,

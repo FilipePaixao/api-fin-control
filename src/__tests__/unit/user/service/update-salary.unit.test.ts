@@ -1,3 +1,7 @@
+import {
+  createUserRepositoryReadMock,
+  createUserRepositoryWriteMock,
+} from '../../helpers/service-mocks.helper';
 import { EErrorCode } from '../../../../domain/common/errors/enums/EErrorCode';
 import { ECurrency } from '../../../../domain/user/entity/enums/ECurrency';
 import { UserService } from '../../../../domain/user/service/user.service';
@@ -6,10 +10,10 @@ import { validUserMock } from '../../../__mocks__/user.mock';
 describe('when updating user salary in UserService', () => {
   it('should update salary with BRL currency', async () => {
     const user = validUserMock();
-    const userRepositoryRead = {
+    const userRepositoryRead = createUserRepositoryReadMock({
       findUserById: jest.fn().mockResolvedValue(user),
-    };
-    const userRepositoryWrite = {
+    });
+    const userRepositoryWrite = createUserRepositoryWriteMock({
       updateUserById: jest.fn().mockResolvedValue({
         ...user,
         salary: {
@@ -19,11 +23,11 @@ describe('when updating user salary in UserService', () => {
           updatedAt: new Date(),
         },
       }),
-    };
+    });
 
     const service = new UserService({
-      userRepositoryRead: userRepositoryRead as any,
-      userRepositoryWrite: userRepositoryWrite as any,
+      userRepositoryRead,
+      userRepositoryWrite,
     });
 
     const salary = await service.updateSalary(user.id, {
@@ -38,16 +42,16 @@ describe('when updating user salary in UserService', () => {
 
   it('should throw field invalid when currency is not BRL', async () => {
     const user = validUserMock();
-    const userRepositoryRead = {
+    const userRepositoryRead = createUserRepositoryReadMock({
       findUserById: jest.fn().mockResolvedValue(user),
-    };
-    const userRepositoryWrite = {
+    });
+    const userRepositoryWrite = createUserRepositoryWriteMock({
       updateUserById: jest.fn(),
-    };
+    });
 
     const service = new UserService({
-      userRepositoryRead: userRepositoryRead as any,
-      userRepositoryWrite: userRepositoryWrite as any,
+      userRepositoryRead,
+      userRepositoryWrite,
     });
 
     await expect(

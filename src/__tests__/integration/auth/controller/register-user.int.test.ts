@@ -1,11 +1,11 @@
+import { localDatabase } from '../../../../infraestructure/db/local/local-database';
 import supertest from 'supertest';
-import { app } from '../../../../../jest/setup-integration-tests';
+import { app } from '../../helpers/app.helper';
 import { EDocumentType } from '../../../../domain/user/entity/enums/EDocumentType';
-import { UserModel } from '../../../../infraestructure/db/mongo/models/user.model';
 
 const registerPayload = {
-  name: 'Filipe Paixão',
-  email: 'filipe.register@email.com',
+  name: 'Marina Teste',
+  email: 'marina.register@example.com',
   password: 'StrongPassword123',
   document: { type: EDocumentType.CPF, value: '12345678901' },
   age: 25,
@@ -13,13 +13,13 @@ const registerPayload = {
 
 describe('when registering a user via auth', () => {
   it('should register user without exposing password hash', async () => {
-    const { body, statusCode } = await supertest(app.app)
+    const { body, statusCode } = await supertest(app)
       .post('/api/auth/register')
       .send(registerPayload);
 
-    const userInDatabase = await UserModel.findOne({ email: registerPayload.email }).select(
-      '+passwordHash',
-    );
+    const userInDatabase = localDatabase.users.findOne({
+      email: registerPayload.email,
+    });
 
     expect(statusCode).toBe(201);
     expect(body).toMatchObject({
@@ -40,9 +40,9 @@ describe('when registering a user via auth', () => {
   });
 
   it('should return conflict when email is duplicated', async () => {
-    await supertest(app.app).post('/api/auth/register').send(registerPayload);
+    await supertest(app).post('/api/auth/register').send(registerPayload);
 
-    const { statusCode } = await supertest(app.app)
+    const { statusCode } = await supertest(app)
       .post('/api/auth/register')
       .send({
         ...registerPayload,

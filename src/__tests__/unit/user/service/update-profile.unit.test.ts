@@ -1,5 +1,4 @@
 import { UserService } from '../../../../domain/user/service/user.service';
-import { EInvestmentProfile } from '../../../../domain/user/entity/enums/EInvestmentProfile';
 import { EUserVerificationStatus } from '../../../../domain/user/entity/enums/EUserVerificationStatus';
 import {
   createUserRepositoryReadMock,
@@ -11,16 +10,16 @@ describe('When updating profile in UserService with repository mocks', () => {
     const existingUser = {
       id: 'user-1',
       name: 'User',
-      email: 'user@email.com',
+      email: 'user@example.com',
       createdAt: new Date(),
       profile: {
         verificationStatus: EUserVerificationStatus.PENDING_OCCUPATION,
         address: {
-          zipCode: '01310100',
-          street: 'Av Paulista',
-          neighborhood: 'Bela Vista',
-          city: 'São Paulo',
-          state: 'SP',
+          zipCode: '00110000',
+          street: 'Avenida das Marés',
+          neighborhood: 'Cais Novo',
+          city: 'Porto Aurora',
+          state: 'AX',
           number: '100',
         },
       },
@@ -51,7 +50,8 @@ describe('When updating profile in UserService with repository mocks', () => {
       expect.objectContaining({
         profile: expect.objectContaining({
           occupationArea: 'Tecnologia',
-          verificationStatus: EUserVerificationStatus.PENDING_INVESTMENT_PROFILE,
+          verificationStatus:
+            EUserVerificationStatus.PENDING_INVESTMENT_PROFILE,
         }),
       }),
     );

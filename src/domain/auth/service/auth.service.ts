@@ -1,6 +1,6 @@
 import { createHash } from 'crypto';
 import { generateId } from '../../common/utils/generate-id';
-import { IThrowedError } from '@sauvvitech/st-packages';
+import { IDomainError } from '../../common/errors/domain-error';
 import { EErrorCode } from '../../common/errors/enums/EErrorCode';
 import { IUserRepositoryRead } from '../../user/repository/user.repository.read';
 import { IUserRepositoryWrite } from '../../user/repository/user.repository.write';
@@ -50,7 +50,9 @@ export class AuthService implements IAuthService {
     this.authTokenProvider = authTokenProvider;
   }
 
-  async registerUser(params: IRegisterUserParams): Promise<IRegisterUserResult> {
+  async registerUser(
+    params: IRegisterUserParams,
+  ): Promise<IRegisterUserResult> {
     const existingUserByEmail = await this.userRepositoryRead.findUserByEmail(
       params.email,
     );
@@ -60,7 +62,7 @@ export class AuthService implements IAuthService {
         errorCode: EErrorCode.RESOURCE_CONFLICT,
         message: 'A user with this email already exists',
         details: { field: 'email' },
-      } as IThrowedError;
+      } as IDomainError;
     }
 
     if (params.document) {
@@ -72,7 +74,7 @@ export class AuthService implements IAuthService {
           errorCode: EErrorCode.RESOURCE_CONFLICT,
           message: 'A user with this document already exists',
           details: { field: 'document', documentType: params.document.type },
-        } as IThrowedError;
+        } as IDomainError;
       }
     }
 
@@ -81,7 +83,7 @@ export class AuthService implements IAuthService {
         status: 400,
         errorCode: EErrorCode.FIELD_INVALID,
         message: 'Document is required',
-      } as IThrowedError;
+      } as IDomainError;
     }
 
     const passwordHash = await this.passwordHasher.hash(params.password);
@@ -151,7 +153,8 @@ export class AuthService implements IAuthService {
   private async issueAuthTokens(userId: string): Promise<IAuthTokens> {
     const { token: accessToken, expiresIn } =
       this.authTokenProvider.generateAccessToken(userId);
-    const refreshTokenValue = this.authTokenProvider.generateRefreshTokenValue();
+    const refreshTokenValue =
+      this.authTokenProvider.generateRefreshTokenValue();
     const tokenHash = this.hashRefreshToken(refreshTokenValue);
 
     const refreshTokenEntity: IRefreshToken = {
@@ -162,7 +165,9 @@ export class AuthService implements IAuthService {
       createdAt: new Date(),
     };
 
-    await this.refreshTokenRepositoryWrite.createRefreshToken(refreshTokenEntity);
+    await this.refreshTokenRepositoryWrite.createRefreshToken(
+      refreshTokenEntity,
+    );
 
     return {
       accessToken,
@@ -171,7 +176,9 @@ export class AuthService implements IAuthService {
     };
   }
 
-  private async findActiveRefreshToken(refreshToken: string): Promise<IRefreshToken> {
+  private async findActiveRefreshToken(
+    refreshToken: string,
+  ): Promise<IRefreshToken> {
     const tokenHash = this.hashRefreshToken(refreshToken);
     const storedRefreshToken =
       await this.refreshTokenRepositoryRead.findByTokenHash(tokenHash);
@@ -181,7 +188,7 @@ export class AuthService implements IAuthService {
         status: 401,
         errorCode: EErrorCode.AUTH_UNAUTHORIZED,
         message: 'Invalid refresh token',
-      } as IThrowedError;
+      } as IDomainError;
     }
 
     if (storedRefreshToken.revokedAt) {
@@ -189,7 +196,7 @@ export class AuthService implements IAuthService {
         status: 401,
         errorCode: EErrorCode.AUTH_TOKEN_REVOKED,
         message: 'Refresh token has been revoked',
-      } as IThrowedError;
+      } as IDomainError;
     }
 
     if (storedRefreshToken.expiresAt.getTime() <= Date.now()) {
@@ -197,7 +204,7 @@ export class AuthService implements IAuthService {
         status: 401,
         errorCode: EErrorCode.AUTH_TOKEN_EXPIRED,
         message: 'Refresh token has expired',
-      } as IThrowedError;
+      } as IDomainError;
     }
 
     return storedRefreshToken;
@@ -207,11 +214,11 @@ export class AuthService implements IAuthService {
     return createHash('sha256').update(refreshToken).digest('hex');
   }
 
-  private invalidCredentialsError(): IThrowedError {
+  private invalidCredentialsError(): IDomainError {
     return {
       status: 401,
       errorCode: EErrorCode.AUTH_INVALID_CREDENTIALS,
       message: 'Invalid email or password',
-    } as IThrowedError;
+    } as IDomainError;
   }
 }

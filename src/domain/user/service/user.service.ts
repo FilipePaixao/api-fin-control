@@ -1,23 +1,27 @@
-import { UserServiceEntity, toUserPublicProfile } from '../entity/user.entity';
+import {
+  IDomainError,
+  invalidField,
+  isDomainError,
+  notFound,
+} from '../../common/errors/domain-error';
+import { EErrorCode } from '../../common/errors/enums/EErrorCode';
 import { EUserVerificationStatus } from '../entity/enums/EUserVerificationStatus';
-import { IConversationService } from '../../agent/interfaces/conversation.service.interface';
 import { IAddress } from '../entity/interfaces/address.interface';
 import { ISalary } from '../entity/interfaces/salary.interface';
-import { IUser } from '../entity/interfaces/user.interface';
-import { IUserProfile, OnboardingField } from '../entity/interfaces/user-profile.interface';
-import { IUserRepositoryRead } from '../repository/user.repository.read';
-import { IUserRepositoryWrite } from '../repository/user.repository.write';
 import {
-  IParamsCreateUser,
-  IParamsUpdateUser,
-  IParamsUserService,
-  IUpdateProfileAddressInput,
+  IOnboardingStatus,
+  IUserProfile,
+  OnboardingField,
+} from '../entity/interfaces/user-profile.interface';
+import { IUser, IUserPublicProfile } from '../entity/interfaces/user.interface';
+import { toUserPublicProfile, UserServiceEntity } from '../entity/user.entity';
+import {
+  ICreateUserInput,
   IUpdateProfileInput,
   IUpdateSalaryInput,
   IUserService,
+  IUserServiceDependencies,
 } from '../interfaces/user.service.interface';
-import { IThrowedError } from '@sauvvitech/st-packages';
-import { EErrorCode } from '../../common/errors/enums/EErrorCode';
 import {
   getCurrentOnboardingField,
   getOnboardingMissingFields,
@@ -30,383 +34,204 @@ import {
   resolveVerificationStatus,
 } from '../utils/user-verification-state.utils';
 
-export class UserService implements IUserService {
-  private userRepositoryRead: IUserRepositoryRead;
-  private userRepositoryWrite: IUserRepositoryWrite;
-  private conversationService?: IConversationService;
+const PROFILE_FIELDS = [
+  'occupationArea',
+  'investmentProfile',
+  'livingSituation',
+] as const satisfies readonly OnboardingField[];
 
-  constructor({ userRepositoryRead, userRepositoryWrite, conversationService }: IParamsUserService) {
-    this.userRepositoryRead = userRepositoryRead;
-    this.userRepositoryWrite = userRepositoryWrite;
-    this.conversationService = conversationService;
+/** Re-throws domain errors as they are and reports entity errors as a 400. */
+function checkInput(validate: () => void): void {
+  try {
+    validate();
+  } catch (error) {
+    throw isDomainError(error) ? error : invalidField((error as Error).message);
+  }
+}
+
+export class UserService implements IUserService {
+  private readonly reader: IUserServiceDependencies['userRepositoryRead'];
+  private readonly writer: IUserServiceDependencies['userRepositoryWrite'];
+
+  constructor(dependencies: IUserServiceDependencies) {
+    this.reader = dependencies.userRepositoryRead;
+    this.writer = dependencies.userRepositoryWrite;
   }
 
-  /**
-   * Create a new user
-   * @param params - The user data to create
-   * @returns The created user document
-   */
-  async createUser(params: IParamsCreateUser): Promise<IUser> {
-    const existingUser = await this.userRepositoryRead.findUserByEmail(
-      params.email,
-    );
-    if (existingUser) {
-      throw {
+  async createUser(input: ICreateUserInput): Promise<IUser> {
+    if (await this.reader.findUserByEmail(input.email)) {
+      const conflict: IDomainError = {
         status: 409,
         errorCode: EErrorCode.RESOURCE_CONFLICT,
-        message: 'A user with this email already exists',
-        details: { email: params.email },
-      } as IThrowedError;
+        message: 'Email already in use',
+        details: { email: input.email },
+      };
+      throw conflict;
     }
 
-    const userEntity = new UserServiceEntity({
-      ...params,
-      createdAt: params.createdAt ?? new Date(),
-      profile: {
-        verificationStatus: EUserVerificationStatus.PENDING_ADDRESS,
-      },
-    });
-    return await this.userRepositoryWrite.createUser(userEntity);
+    return this.writer.createUser(
+      new UserServiceEntity({
+        ...input,
+        createdAt: input.createdAt ?? new Date(),
+        profile: {
+          verificationStatus: EUserVerificationStatus.PENDING_ADDRESS,
+        },
+      }),
+    );
   }
 
-  /**
-   * Get a user by ID
-   * @param id - The user's ID
-   * @returns The user document or null if not found
-   */
+  listUsers(filter: Partial<IUser> = {}): Promise<IUser[]> {
+    return this.reader.listUsers(filter);
+  }
+
+  /** Also stores the onboarding status of users saved before it existed. */
   async getUserById(id: string): Promise<IUser> {
-    const user = await this.userRepositoryRead.findUserById(id);
-    if (!user) {
-      throw {
-        status: 404,
-        errorCode: EErrorCode.RESOURCE_NOT_FOUND,
-        message: 'User not found',
-        details: { id },
-      } as IThrowedError;
-    }
-    return this.backfillVerificationStatusIfNeeded(id, user);
-  }
-
-  private async backfillVerificationStatusIfNeeded(
-    id: string,
-    user: IUser,
-  ): Promise<IUser> {
-    const resolvedStatus = resolveVerificationStatus(user.profile);
-    if (user.profile?.verificationStatus === resolvedStatus) {
+    const user = await this.load(id);
+    const verificationStatus = resolveVerificationStatus(user.profile);
+    if (user.profile?.verificationStatus === verificationStatus) {
       return user;
     }
 
-    const profile: IUserProfile = {
-      ...(user.profile ?? {}),
-      verificationStatus: resolvedStatus,
-    };
-
-    const updatedUser = await this.userRepositoryWrite.updateUserById(id, {
-      profile,
-    });
-
-    return updatedUser ?? { ...user, profile };
+    const profile: IUserProfile = { ...user.profile, verificationStatus };
+    const saved = await this.writer.updateUserById(id, { profile });
+    return saved ?? { ...user, profile };
   }
 
-  /**
-   * Get a user by email
-   * @param email - The user's email
-   * @returns The user document or null if not found
-   */
   async getUserByEmail(email: string): Promise<IUser> {
-    const user = await this.userRepositoryRead.findUserByEmail(email);
+    const user = await this.reader.findUserByEmail(email);
     if (!user) {
-      throw {
-        status: 404,
-        errorCode: EErrorCode.RESOURCE_NOT_FOUND,
-        message: 'User not found',
-        details: { email },
-      } as IThrowedError;
+      throw notFound('No user with this email', { email });
     }
     return user;
   }
 
-  /**
-   * Update a user's information by ID
-   * @param id - The user's ID
-   * @param updateData - The data to update
-   * @returns The updated user document or null if not found
-   */
-  async updateUserById(
-    id: string,
-    params: IParamsUpdateUser,
-  ): Promise<IUser> {
-    const user = await this.userRepositoryRead.findUserById(id);
-    if (!user) {
-      throw {
-        status: 404,
-        errorCode: EErrorCode.RESOURCE_NOT_FOUND,
-        message: 'User not found',
-        details: { id },
-      } as IThrowedError;
-    }
-
-    const userData = params.userData.profile
-      ? {
-          ...params.userData,
-          profile: { ...(user.profile ?? {}), ...params.userData.profile },
-        }
-      : params.userData;
-
-    const updated = await this.userRepositoryWrite.updateUserById(id, userData);
-    if (!updated) {
-      throw {
-        status: 404,
-        errorCode: EErrorCode.RESOURCE_NOT_FOUND,
-        message: 'User not found',
-        details: { id },
-      } as IThrowedError;
-    }
-    return updated;
+  async updateUserById(id: string, changes: Partial<IUser>): Promise<IUser> {
+    const current = await this.load(id);
+    return this.save(
+      id,
+      changes.profile
+        ? { ...changes, profile: { ...current.profile, ...changes.profile } }
+        : changes,
+    );
   }
 
-  /**
-   * Delete a user by ID
-   * @param id - The user's ID
-   * @returns The deleted user document or null if not found
-   */
   async deleteUserById(id: string): Promise<IUser> {
-    const user = await this.userRepositoryRead.findUserById(id);
-    if (!user) {
-      throw {
-        status: 404,
-        errorCode: EErrorCode.RESOURCE_NOT_FOUND,
-        message: 'User not found',
-        details: { id },
-      } as IThrowedError;
-    }
-
-    await this.userRepositoryWrite.deleteUserById(id);
+    const user = await this.load(id);
+    await this.writer.deleteUserById(id);
     return user;
   }
 
-  /**
-   * List all users with optional filters
-   * @param filter - Filters for the query
-   * @returns An array of user documents
-   */
-  async listUsers(filter: Partial<IUser> = {}): Promise<IUser[]> {
-    return await this.userRepositoryRead.listUsers(filter);
+  async getAuthenticatedProfile(userId: string): Promise<IUserPublicProfile> {
+    return toUserPublicProfile(await this.getUserById(userId));
   }
 
-  async getAuthenticatedProfile(userId: string): Promise<Omit<IUser, 'passwordHash'>> {
-    const user = await this.getUserById(userId);
-    return toUserPublicProfile(user);
-  }
-
-  async updateSalary(userId: string, params: IUpdateSalaryInput): Promise<ISalary> {
-    const user = await this.userRepositoryRead.findUserById(userId);
-    if (!user) {
-      throw {
-        status: 404,
-        errorCode: EErrorCode.RESOURCE_NOT_FOUND,
-        message: 'User not found',
-        details: { id: userId },
-      } as IThrowedError;
-    }
-
-    const now = new Date();
+  async updateSalary(
+    userId: string,
+    input: IUpdateSalaryInput,
+  ): Promise<ISalary> {
+    const user = await this.load(userId);
+    const updatedAt = new Date();
     const salary: ISalary = {
-      amount: params.amount,
-      currency: params.currency,
-      paymentDay: params.paymentDay,
-      source: params.source,
-      createdAt: user.salary?.createdAt ?? now,
-      updatedAt: now,
+      amount: input.amount,
+      currency: input.currency,
+      paymentDay: input.paymentDay,
+      source: input.source,
+      createdAt: user.salary?.createdAt ?? updatedAt,
+      updatedAt,
     };
+    checkInput(() => UserServiceEntity.validateSalary(salary));
 
-    try {
-      UserServiceEntity.validateSalary(salary);
-    } catch (error) {
-      throw {
-        status: 400,
-        errorCode: EErrorCode.FIELD_INVALID,
-        message: error instanceof Error ? error.message : 'Invalid salary payload',
-      } as IThrowedError;
-    }
-
-    const updatedUser = await this.userRepositoryWrite.updateUserById(userId, {
-      salary,
-    });
-    if (!updatedUser?.salary) {
-      throw {
-        status: 404,
-        errorCode: EErrorCode.RESOURCE_NOT_FOUND,
-        message: 'User not found',
-        details: { id: userId },
-      } as IThrowedError;
-    }
-
-    return updatedUser.salary;
+    const saved = await this.save(userId, { salary });
+    return saved.salary ?? salary;
   }
 
   async updateProfileAddress(
     userId: string,
-    params: IUpdateProfileAddressInput,
+    input: IAddress,
   ): Promise<IAddress> {
     const user = await this.getUserById(userId);
-    const address = UserServiceEntity.normalizeAddress({
-      zipCode: params.zipCode,
-      street: params.street,
-      neighborhood: params.neighborhood,
-      city: params.city,
-      state: params.state,
-      number: params.number,
-      complement: params.complement,
-    });
+    const address = UserServiceEntity.normalizeAddress(input);
+    checkInput(() => UserServiceEntity.validateAddress(address));
 
-    try {
-      UserServiceEntity.validateAddress(address);
-    } catch (error) {
-      if (this.isThrowedError(error)) {
-        throw error;
-      }
-      throw {
-        status: 400,
-        errorCode: EErrorCode.FIELD_INVALID,
-        message: error instanceof Error ? error.message : 'Invalid address payload',
-      } as IThrowedError;
+    const status = resolveVerificationStatus(user.profile);
+    const profile: IUserProfile = { ...user.profile, address };
+    // After onboarding the address can change freely, without moving the status.
+    if (status !== EUserVerificationStatus.COMPLETED) {
+      assertFieldAllowedForStatus(status, 'address');
+      profile.verificationStatus = getNextStatus(status);
     }
 
-    const currentStatus = resolveVerificationStatus(user.profile);
-    if (currentStatus !== EUserVerificationStatus.COMPLETED) {
-      assertFieldAllowedForStatus(currentStatus, 'address');
-    }
-
-    const profile: IUserProfile = {
-      ...(user.profile ?? {}),
-      address,
-      ...(currentStatus !== EUserVerificationStatus.COMPLETED
-        ? { verificationStatus: getNextStatus(currentStatus) }
-        : {}),
-    };
-
-    const updatedUser = await this.userRepositoryWrite.updateUserById(userId, {
-      profile,
-    });
-    if (!updatedUser?.profile?.address) {
-      throw {
-        status: 404,
-        errorCode: EErrorCode.RESOURCE_NOT_FOUND,
-        message: 'User not found',
-        details: { id: userId },
-      } as IThrowedError;
-    }
-
-    return updatedUser.profile.address;
+    const saved = await this.save(userId, { profile });
+    return saved.profile?.address ?? address;
   }
 
   async updateProfile(
     userId: string,
-    params: IUpdateProfileInput,
-  ): Promise<IUser['profile']> {
+    input: IUpdateProfileInput,
+  ): Promise<IUserProfile | undefined> {
     const user = await this.getUserById(userId);
-    const currentStatus = resolveVerificationStatus(user.profile);
-    const updatedFields = this.getUpdatedOnboardingFields(params);
+    const status = resolveVerificationStatus(user.profile);
+    const sentFields = PROFILE_FIELDS.filter(
+      (field) => input[field] !== undefined,
+    );
+    const isOnboarding = status !== EUserVerificationStatus.COMPLETED;
 
-    if (
-      currentStatus !== EUserVerificationStatus.COMPLETED &&
-      updatedFields.length !== 1
-    ) {
-      throw {
-        status: 400,
-        errorCode: EErrorCode.FIELD_INVALID,
-        message: 'Only one onboarding field can be updated per request',
-      } as IThrowedError;
+    if (isOnboarding && sentFields.length !== 1) {
+      throw invalidField('Onboarding accepts exactly one field per request');
     }
 
-    if (updatedFields.length === 1) {
-      assertFieldAllowedForStatus(currentStatus, updatedFields[0]);
+    const profile: IUserProfile = { ...user.profile };
+    for (const field of sentFields) {
+      Object.assign(profile, { [field]: input[field] });
     }
-
-    const profile: IUserProfile = {
-      ...(user.profile ?? {}),
-      ...(params.occupationArea !== undefined
-        ? { occupationArea: params.occupationArea.trim() }
-        : {}),
-      ...(params.investmentProfile !== undefined
-        ? { investmentProfile: params.investmentProfile }
-        : {}),
-      ...(params.livingSituation !== undefined
-        ? { livingSituation: params.livingSituation }
-        : {}),
-      ...(updatedFields.length === 1
-        ? { verificationStatus: getNextStatus(currentStatus) }
-        : {}),
-    };
-
-    try {
-      UserServiceEntity.validateProfile(profile);
-    } catch (error) {
-      throw {
-        status: 400,
-        errorCode: EErrorCode.FIELD_INVALID,
-        message: error instanceof Error ? error.message : 'Invalid profile payload',
-      } as IThrowedError;
+    if (input.occupationArea !== undefined) {
+      profile.occupationArea = input.occupationArea.trim();
     }
+    if (isOnboarding) {
+      assertFieldAllowedForStatus(status, sentFields[0]);
+      profile.verificationStatus = getNextStatus(status);
+    }
+    checkInput(() => UserServiceEntity.validateProfile(profile));
 
-    const updatedUser = await this.userRepositoryWrite.updateUserById(userId, {
-      profile,
-    });
-    return updatedUser?.profile;
+    return (await this.save(userId, { profile })).profile;
   }
 
-  async getOnboardingStatus(userId: string) {
-    const onboardingConversation = this.conversationService
-      ? await this.conversationService.getOrCreateOnboardingConversation(userId)
-      : undefined;
-    const user = await this.getUserById(userId);
-    const verificationStatus = resolveVerificationStatus(user.profile);
-
+  async getOnboardingStatus(userId: string): Promise<IOnboardingStatus> {
+    const { profile } = await this.getUserById(userId);
     return {
-      completed: isOnboardingComplete(user.profile),
-      verificationStatus,
-      currentField: getCurrentOnboardingField(user.profile),
-      missingFields: getOnboardingMissingFields(user.profile),
-      onboardingConversationId: onboardingConversation?.id,
+      completed: isOnboardingComplete(profile),
+      verificationStatus: resolveVerificationStatus(profile),
+      currentField: getCurrentOnboardingField(profile),
+      missingFields: getOnboardingMissingFields(profile),
     };
   }
 
-  async completeOnboarding(userId: string) {
-    const user = await this.getUserById(userId);
-    const currentStatus = resolveVerificationStatus(user.profile);
-    assertStatusAllowsCompletion(currentStatus);
-
-    const profile: IUserProfile = {
-      ...(user.profile ?? {}),
-      verificationStatus: EUserVerificationStatus.COMPLETED,
-      onboardingCompletedAt: new Date(),
-    };
-
-    await this.userRepositoryWrite.updateUserById(userId, { profile });
+  async completeOnboarding(userId: string): Promise<IOnboardingStatus> {
+    const { profile } = await this.getUserById(userId);
+    assertStatusAllowsCompletion(resolveVerificationStatus(profile));
+    await this.save(userId, {
+      profile: {
+        ...profile,
+        verificationStatus: EUserVerificationStatus.COMPLETED,
+        onboardingCompletedAt: new Date(),
+      },
+    });
     return this.getOnboardingStatus(userId);
   }
 
-  private getUpdatedOnboardingFields(params: IUpdateProfileInput): OnboardingField[] {
-    const fields: OnboardingField[] = [];
-    if (params.occupationArea !== undefined) {
-      fields.push('occupationArea');
+  private async load(id: string): Promise<IUser> {
+    const user = await this.reader.findUserById(id);
+    if (!user) {
+      throw notFound('Unknown user', { id });
     }
-    if (params.investmentProfile !== undefined) {
-      fields.push('investmentProfile');
-    }
-    if (params.livingSituation !== undefined) {
-      fields.push('livingSituation');
-    }
-    return fields;
+    return user;
   }
 
-  private isThrowedError(error: unknown): error is IThrowedError {
-    return (
-      typeof error === 'object' &&
-      error !== null &&
-      'status' in error &&
-      'errorCode' in error
-    );
+  private async save(id: string, changes: Partial<IUser>): Promise<IUser> {
+    const saved = await this.writer.updateUserById(id, changes);
+    if (!saved) {
+      throw notFound('Unknown user', { id });
+    }
+    return saved;
   }
 }

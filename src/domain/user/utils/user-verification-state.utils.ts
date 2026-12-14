@@ -1,4 +1,4 @@
-import { IThrowedError } from '@sauvvitech/st-packages';
+import { IDomainError } from '../../common/errors/domain-error';
 import { EErrorCode } from '../../common/errors/enums/EErrorCode';
 import { EUserVerificationStatus } from '../entity/enums/EUserVerificationStatus';
 import { IAddress } from '../entity/interfaces/address.interface';
@@ -116,7 +116,7 @@ export function assertFieldAllowedForStatus(
         expectedField: expectedField ?? null,
         attemptedField: field,
       },
-    } as IThrowedError;
+    } as IDomainError;
   }
 }
 
@@ -127,50 +127,11 @@ export function assertStatusAllowsCompletion(
     throw {
       status: 400,
       errorCode: EErrorCode.ONBOARDING_INVALID_STATE,
-      message: 'Onboarding can only be completed when status is READY_TO_COMPLETE',
+      message:
+        'Onboarding can only be completed when status is READY_TO_COMPLETE',
       details: { verificationStatus: status },
-    } as IThrowedError;
+    } as IDomainError;
   }
-}
-
-export function buildStepContext(status: EUserVerificationStatus): string {
-  const expectedField = getExpectedField(status);
-
-  if (status === EUserVerificationStatus.READY_TO_COMPLETE) {
-    return [
-      '## Etapa atual (definida pelo servidor)',
-      `Status: ${status}`,
-      'Todos os campos obrigatórios foram preenchidos.',
-      'Chame `propose_complete_onboarding` para propor a finalização.',
-    ].join('\n');
-  }
-
-  if (status === EUserVerificationStatus.COMPLETED) {
-    return [
-      '## Etapa atual (definida pelo servidor)',
-      `Status: ${status}`,
-      'O onboarding já foi concluído.',
-    ].join('\n');
-  }
-
-  const fieldInstructions: Record<OnboardingField, string> = {
-    address:
-      'O endereço é coletado fora deste chat. Não peça endereço aqui.',
-    occupationArea:
-      'Colete a área de atuação ou profissão (1-120 caracteres) e chame `propose_update_profile` com occupationArea.',
-    investmentProfile:
-      'Colete o perfil de investimento (CONSERVATIVE, MODERATE ou AGGRESSIVE) e chame `propose_update_profile` com investmentProfile.',
-    livingSituation:
-      'Colete a situação de moradia (ALONE, WITH_PARENTS, WITH_PARTNER, WITH_ROOMMATES ou OTHER) e chame `propose_update_profile` com livingSituation.',
-  };
-
-  return [
-    '## Etapa atual (definida pelo servidor)',
-    `Status: ${status}`,
-    `Campo esperado: ${expectedField}`,
-    fieldInstructions[expectedField!],
-    'Colete apenas este campo. Não avance para outros campos.',
-  ].join('\n');
 }
 
 export function validateProfileForVerificationStatus(
@@ -181,7 +142,9 @@ export function validateProfileForVerificationStatus(
 
   if (status === EUserVerificationStatus.COMPLETED) {
     if (!profile.onboardingCompletedAt) {
-      throw new Error('Completed verification status requires onboardingCompletedAt');
+      throw new Error(
+        'Completed verification status requires onboardingCompletedAt',
+      );
     }
     return;
   }
@@ -214,7 +177,10 @@ export function validateProfileForVerificationStatus(
   }
 }
 
-function isFieldComplete(profile: IUserProfile, field: OnboardingField): boolean {
+function isFieldComplete(
+  profile: IUserProfile,
+  field: OnboardingField,
+): boolean {
   switch (field) {
     case 'address':
       return isAddressComplete(profile.address);

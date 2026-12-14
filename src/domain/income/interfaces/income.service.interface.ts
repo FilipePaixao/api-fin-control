@@ -1,6 +1,9 @@
 import { EIncomeCategory } from '../entity/enums/EIncomeCategory';
 import { EIncomeStatus } from '../entity/enums/EIncomeStatus';
-import { ICreateIncomeInput, IIncome } from '../entity/interfaces/income.interface';
+import {
+  ICreateIncomeInput,
+  IIncome,
+} from '../entity/interfaces/income.interface';
 import { IIncomeRepositoryRead } from '../repository/income.repository.read';
 import { IIncomeRepositoryWrite } from '../repository/income.repository.write';
 
@@ -31,7 +34,10 @@ export interface IParamsIncomeService {
 
 export interface IIncomeService {
   createIncome(userId: string, payload: ICreateIncomeInput): Promise<IIncome>;
-  createManyIncomes(userId: string, payloads: ICreateIncomeInput[]): Promise<IIncome[]>;
+  createManyIncomes(
+    userId: string,
+    payloads: ICreateIncomeInput[],
+  ): Promise<IIncome[]>;
   listIncomes(userId: string, filters: IIncomeFilters): Promise<IIncome[]>;
   getIncomeById(userId: string, incomeId: string): Promise<IIncome>;
   updateIncomeById(

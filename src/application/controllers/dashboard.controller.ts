@@ -1,8 +1,7 @@
 import { Request, RequestHandler, Response, Router } from 'express';
-import { handleTranslatedError } from '@sauvvitech/st-packages';
-import { IController } from '../../domain/server/interfaces/IController';
+import { respondWithError } from '../http/respond-with-error';
+import { IController } from '../server/controller.interface';
 import { DashboardService } from '../../domain/dashboard/service/dashboard.service';
-import { ErrorCatalog } from '../../infraestructure/i18n/error-catalog';
 
 export class DashboardController implements IController {
   router: Router;
@@ -20,7 +19,11 @@ export class DashboardController implements IController {
   }
 
   initRoutes() {
-    this.router.get('/dashboard', this.authenticateMiddleware, this.getDashboard);
+    this.router.get(
+      '/dashboard',
+      this.authenticateMiddleware,
+      this.getDashboard,
+    );
   }
 
   getDashboard = async (req: Request, res: Response): Promise<void> => {
@@ -31,7 +34,7 @@ export class DashboardController implements IController {
       );
       res.status(200).json(dashboardSummary);
     } catch (error) {
-      handleTranslatedError(error, ErrorCatalog, res);
+      respondWithError(error, res);
     }
   };
 

@@ -1,6 +1,6 @@
+import { localDatabase } from '../../../../../infraestructure/db/local/local-database';
 import { EExpenseCategory } from '../../../../../domain/expense/entity/enums/EExpenseCategory';
 import { EExpenseStatus } from '../../../../../domain/expense/entity/enums/EExpenseStatus';
-import { ExpenseModel } from '../../../../../infraestructure/db/mongo/models/expense.model';
 import { ExpenseRepositoryRead } from '../../../../../infraestructure/repository/expense/expense.repository.read';
 import { createAuthenticatedUser } from '../../../helpers/auth.helper';
 
@@ -11,7 +11,7 @@ describe('When listing expenses with matching filter', () => {
     const owner = await createAuthenticatedUser();
     const anotherUser = await createAuthenticatedUser();
 
-    await ExpenseModel.create({
+    localDatabase.expenses.insert({
       id: 'expense-list-1',
       userId: owner.user.id,
       name: 'Rent',
@@ -19,8 +19,10 @@ describe('When listing expenses with matching filter', () => {
       category: EExpenseCategory.HOUSING,
       status: EExpenseStatus.PENDING,
       referenceMonth: '2026-06',
+      createdAt: new Date(),
+      updatedAt: new Date(),
     });
-    await ExpenseModel.create({
+    localDatabase.expenses.insert({
       id: 'expense-list-2',
       userId: anotherUser.user.id,
       name: 'Gym',
@@ -28,6 +30,8 @@ describe('When listing expenses with matching filter', () => {
       category: EExpenseCategory.HEALTH,
       status: EExpenseStatus.PENDING,
       referenceMonth: '2026-06',
+      createdAt: new Date(),
+      updatedAt: new Date(),
     });
 
     const result = await repositoryRead.listExpenses({

@@ -46,5 +46,8 @@ export interface IDashboardSummary {
 }
 
 export interface IDashboardService {
-  getDashboardSummary(userId: string, referenceMonth?: string): Promise<IDashboardSummary>;
+  getDashboardSummary(
+    userId: string,
+    referenceMonth?: string,
+  ): Promise<IDashboardSummary>;
 }

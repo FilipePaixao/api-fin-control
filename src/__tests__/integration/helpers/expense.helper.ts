@@ -1,6 +1,6 @@
 import supertest from 'supertest';
 import { EExpenseCategory } from '../../../domain/expense/entity/enums/EExpenseCategory';
-import { app } from '../../../../jest/setup-integration-tests';
+import { app } from './app.helper';
 
 export interface ICreateExpenseViaApiPayload {
   name: string;
@@ -14,7 +14,7 @@ export async function createExpenseViaApi(
   token: string,
   payload: ICreateExpenseViaApiPayload,
 ) {
-  return supertest(app.app)
+  return supertest(app)
     .post('/api/expenses')
     .set('Authorization', `Bearer ${token}`)
     .send(payload);

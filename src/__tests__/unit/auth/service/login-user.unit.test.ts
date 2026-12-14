@@ -15,7 +15,7 @@ describe('When logging in with invalid password in AuthService', () => {
       userRepositoryRead: createUserRepositoryReadMock({
         findUserByEmailWithPasswordHash: jest.fn().mockResolvedValue({
           id: 'user-id',
-          email: 'test@email.com',
+          email: 'test@example.com',
           passwordHash: 'stored-hash',
         }),
       }),
@@ -29,7 +29,10 @@ describe('When logging in with invalid password in AuthService', () => {
     });
 
     await expect(
-      authService.loginUser({ email: 'test@email.com', password: 'WrongPass1' }),
+      authService.loginUser({
+        email: 'test@example.com',
+        password: 'WrongPass1',
+      }),
     ).rejects.toMatchObject({
       status: 401,
       errorCode: EErrorCode.AUTH_INVALID_CREDENTIALS,
@@ -50,7 +53,7 @@ describe('When logging in with valid credentials in AuthService', () => {
       userRepositoryRead: createUserRepositoryReadMock({
         findUserByEmailWithPasswordHash: jest.fn().mockResolvedValue({
           id: 'user-id',
-          email: 'test@email.com',
+          email: 'test@example.com',
           passwordHash: 'stored-hash',
         }),
       }),
@@ -70,7 +73,7 @@ describe('When logging in with valid credentials in AuthService', () => {
     });
 
     const tokens = await authService.loginUser({
-      email: 'test@email.com',
+      email: 'test@example.com',
       password: 'StrongPassword123',
     });
 
@@ -79,6 +82,8 @@ describe('When logging in with valid credentials in AuthService', () => {
       refreshToken: 'refresh-token',
       expiresIn: 900,
     });
-    expect(refreshTokenRepositoryWrite.createRefreshToken).toHaveBeenCalledTimes(1);
+    expect(
+      refreshTokenRepositoryWrite.createRefreshToken,
+    ).toHaveBeenCalledTimes(1);
   });
 });

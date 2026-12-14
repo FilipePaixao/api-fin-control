@@ -14,7 +14,10 @@ export interface IParamsCreditCardService {
 }
 
 export interface ICreditCardService {
-  create(userId: string, payload: Omit<ICreateCreditCardInput, 'userId'>): Promise<ICreditCard>;
+  create(
+    userId: string,
+    payload: Omit<ICreateCreditCardInput, 'userId'>,
+  ): Promise<ICreditCard>;
   list(userId: string): Promise<ICreditCard[]>;
   getById(userId: string, id: string): Promise<ICreditCard>;
   update(

@@ -13,7 +13,10 @@ describe('When getting a user by email that exists', () => {
       findUserByEmail: jest.fn().mockResolvedValue(userData),
     });
     const userRepositoryWrite = createUserRepositoryWriteMock();
-    const userService = new UserService({ userRepositoryRead, userRepositoryWrite });
+    const userService = new UserService({
+      userRepositoryRead,
+      userRepositoryWrite,
+    });
 
     const user = await userService.getUserByEmail(userData.email);
 
@@ -27,14 +30,17 @@ describe('When getting a user by email that does not exist', () => {
       findUserByEmail: jest.fn().mockResolvedValue(null),
     });
     const userRepositoryWrite = createUserRepositoryWriteMock();
-    const userService = new UserService({ userRepositoryRead, userRepositoryWrite });
+    const userService = new UserService({
+      userRepositoryRead,
+      userRepositoryWrite,
+    });
 
     await expect(
-      userService.getUserByEmail('missing@email.com'),
+      userService.getUserByEmail('missing@example.com'),
     ).rejects.toMatchObject({
       status: 404,
       errorCode: EErrorCode.RESOURCE_NOT_FOUND,
-      details: { email: 'missing@email.com' },
+      details: { email: 'missing@example.com' },
     });
   });
 });

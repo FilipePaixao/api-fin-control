@@ -1,4 +1,4 @@
-import { IViaCepProvider } from '../../address/interfaces/via-cep.provider.interface';
+import { IZipCodeProvider } from '../../address/interfaces/zip-code.provider.interface';
 import { ERegionalConfidence } from '../entity/enums/ERegionalConfidence';
 import { ERegionalDataSource } from '../entity/enums/ERegionalDataSource';
 import { ERegionalFallbackLevel } from '../entity/enums/ERegionalFallbackLevel';
@@ -6,9 +6,11 @@ import {
   IRegionalCostProfile,
   IRegionalEstimatedRent,
 } from '../entity/interfaces/regional-cost-profile.interface';
-import { IFipeZapDataProvider } from '../interfaces/fipe-zap-data.provider.interface';
+import {
+  IRegionalCostDataProvider,
+  IZipCodeRentProvider,
+} from '../interfaces/regional-data.provider.interface';
 import { IRegionalEconomicsService } from '../interfaces/regional-economics.service.interface';
-import { IZonevalProvider } from '../interfaces/zoneval.provider.interface';
 import { ELivingSituation } from '../../user/entity/enums/ELivingSituation';
 import { IUser } from '../../user/entity/interfaces/user.interface';
 
@@ -30,39 +32,45 @@ interface ICacheEntry {
 }
 
 interface IParamsRegionalEconomicsService {
-  fipeZapDataProvider: IFipeZapDataProvider;
-  viaCepProvider: IViaCepProvider;
-  zonevalProvider?: IZonevalProvider;
+  regionalCostDataProvider: IRegionalCostDataProvider;
+  zipCodeProvider: IZipCodeProvider;
+  zipCodeRentProvider?: IZipCodeRentProvider;
   cacheTtlMs?: number;
 }
 
 export class RegionalEconomicsService implements IRegionalEconomicsService {
-  private readonly fipeZapDataProvider: IFipeZapDataProvider;
-  private readonly viaCepProvider: IViaCepProvider;
-  private readonly zonevalProvider?: IZonevalProvider;
+  private readonly regionalCostDataProvider: IRegionalCostDataProvider;
+  private readonly zipCodeProvider: IZipCodeProvider;
+  private readonly zipCodeRentProvider?: IZipCodeRentProvider;
   private readonly cacheTtlMs: number;
   private readonly cache = new Map<string, ICacheEntry>();
 
   constructor({
-    fipeZapDataProvider,
-    viaCepProvider,
-    zonevalProvider,
+    regionalCostDataProvider,
+    zipCodeProvider,
+    zipCodeRentProvider,
     cacheTtlMs = 24 * 60 * 60 * 1000,
   }: IParamsRegionalEconomicsService) {
-    this.fipeZapDataProvider = fipeZapDataProvider;
-    this.viaCepProvider = viaCepProvider;
-    this.zonevalProvider = zonevalProvider;
+    this.regionalCostDataProvider = regionalCostDataProvider;
+    this.zipCodeProvider = zipCodeProvider;
+    this.zipCodeRentProvider = zipCodeRentProvider;
     this.cacheTtlMs = cacheTtlMs;
   }
 
-  async getRegionalCostProfile(user: IUser): Promise<IRegionalCostProfile | null> {
+  async getRegionalCostProfile(
+    user: IUser,
+  ): Promise<IRegionalCostProfile | null> {
     const address = user.profile?.address;
     if (!address?.zipCode) {
       return null;
     }
 
     const normalizedZipCode = address.zipCode.replace(/\D/g, '');
-    const cacheKey = `${user.id}:${normalizedZipCode}`;
+    const cacheKey = [
+      user.id,
+      normalizedZipCode,
+      user.profile?.livingSituation,
+    ].join(':');
     const cached = this.cache.get(cacheKey);
     if (cached && cached.expiresAt > Date.now()) {
       return cached.profile;
@@ -77,16 +85,19 @@ export class RegionalEconomicsService implements IRegionalEconomicsService {
       user.profile?.livingSituation,
     );
 
-    const zonevalResult = this.zonevalProvider
-      ? await this.zonevalProvider.lookupByZipCode(normalizedZipCode)
+    const zipCodeRent = this.zipCodeRentProvider
+      ? await this.zipCodeRentProvider.lookupByZipCode(normalizedZipCode)
       : null;
 
-    const fipeZapCityData =
-      this.fipeZapDataProvider.findByCity(location.city, location.state) ??
-      this.fipeZapDataProvider.findByState(location.state) ??
-      this.fipeZapDataProvider.getNationalAverage();
+    const nationalAverage = this.regionalCostDataProvider.getNationalAverage();
+    const regionalData =
+      this.regionalCostDataProvider.findByCity(location.city, location.state) ??
+      this.regionalCostDataProvider.findByState(location.state) ??
+      nationalAverage;
+    const isNationalAverage = regionalData === nationalAverage;
 
-    const rentPerM2Average = zonevalResult?.rentPerM2.average ?? fipeZapCityData.rentPerM2;
+    const rentPerM2Average =
+      zipCodeRent?.rentPerM2.average ?? regionalData.rentPerM2;
     const estimatedRent = this.buildEstimatedRent(rentPerM2Average);
     const adjustedEstimatedRent = this.applyHousingFactor(
       estimatedRent,
@@ -98,21 +109,27 @@ export class RegionalEconomicsService implements IRegionalEconomicsService {
       neighborhood: location.neighborhood,
       city: location.city,
       state: location.state,
-      dataSource: zonevalResult ? ERegionalDataSource.BLENDED : ERegionalDataSource.FIPE_ZAP,
+      dataSource: zipCodeRent
+        ? ERegionalDataSource.BLENDED
+        : ERegionalDataSource.REGIONAL_AVERAGE,
       referencePeriod:
-        zonevalResult?.referencePeriod ?? this.fipeZapDataProvider.getReferencePeriod(),
+        zipCodeRent?.referencePeriod ??
+        this.regionalCostDataProvider.getReferencePeriod(),
       rentPerM2: {
         average: rentPerM2Average,
-        median: zonevalResult?.rentPerM2.median,
-        support: zonevalResult?.rentPerM2.support,
+        median: zipCodeRent?.rentPerM2.median,
+        support: zipCodeRent?.rentPerM2.support,
       },
       estimatedRent,
-      costOfLivingIndex: fipeZapCityData.costOfLivingIndex,
-      costBreakdown: fipeZapCityData.costBreakdown,
-      confidence: this.resolveConfidence(zonevalResult?.fallbackLevel, fipeZapCityData.city),
+      costOfLivingIndex: regionalData.costOfLivingIndex,
+      costBreakdown: regionalData.costBreakdown,
+      confidence: this.resolveConfidence(
+        zipCodeRent?.fallbackLevel,
+        isNationalAverage,
+      ),
       fallbackLevel:
-        zonevalResult?.fallbackLevel ??
-        (fipeZapCityData.city === 'Brasil'
+        zipCodeRent?.fallbackLevel ??
+        (isNationalAverage
           ? ERegionalFallbackLevel.STATE
           : ERegionalFallbackLevel.CITY),
       housingSituationFactor,
@@ -141,7 +158,7 @@ export class RegionalEconomicsService implements IRegionalEconomicsService {
       };
     }
 
-    const lookup = await this.viaCepProvider.lookupZipCode(address.zipCode);
+    const lookup = await this.zipCodeProvider.lookupZipCode(address.zipCode);
     if (!lookup) {
       return null;
     }
@@ -184,7 +201,7 @@ export class RegionalEconomicsService implements IRegionalEconomicsService {
 
   private resolveConfidence(
     fallbackLevel?: ERegionalFallbackLevel,
-    cityName?: string,
+    isNationalAverage?: boolean,
   ): ERegionalConfidence {
     if (fallbackLevel === ERegionalFallbackLevel.ZIPCODE) {
       return ERegionalConfidence.HIGH;
@@ -195,7 +212,7 @@ export class RegionalEconomicsService implements IRegionalEconomicsService {
     ) {
       return ERegionalConfidence.MEDIUM;
     }
-    if (cityName === 'Brasil') {
+    if (isNationalAverage) {
       return ERegionalConfidence.LOW;
     }
     return ERegionalConfidence.MEDIUM;

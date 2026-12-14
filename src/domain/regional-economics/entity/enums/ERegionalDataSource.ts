@@ -1,5 +1,6 @@
 export enum ERegionalDataSource {
-  ZONEVAL = 'ZONEVAL',
-  FIPE_ZAP = 'FIPE_ZAP',
+  /** City, state or national average only. */
+  REGIONAL_AVERAGE = 'REGIONAL_AVERAGE',
+  /** Rent by zip code prefix combined with the regional averages. */
   BLENDED = 'BLENDED',
 }

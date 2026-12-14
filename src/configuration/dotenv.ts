@@ -1,3 +1,3 @@
-import dotenv from 'dotenv';
+import { config as loadEnvFile } from 'dotenv';
 
-dotenv.config();
+loadEnvFile();

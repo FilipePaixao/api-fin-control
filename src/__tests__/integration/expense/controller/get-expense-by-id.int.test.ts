@@ -1,5 +1,5 @@
 import supertest from 'supertest';
-import { app } from '../../../../../jest/setup-integration-tests';
+import { app } from '../../helpers/app.helper';
 import { EExpenseCategory } from '../../../../domain/expense/entity/enums/EExpenseCategory';
 import { createAuthenticatedUser } from '../../helpers/auth.helper';
 import { createExpenseViaApi } from '../../helpers/expense.helper';
@@ -14,7 +14,7 @@ describe('When getting an expense by id from the owner user', () => {
       referenceMonth: '2026-06',
     });
 
-    const response = await supertest(app.app)
+    const response = await supertest(app)
       .get(`/api/expenses/${createdExpense.body.id as string}`)
       .set('Authorization', `Bearer ${owner.token}`);
 
@@ -38,7 +38,7 @@ describe('When getting an expense by id from another user', () => {
       referenceMonth: '2026-06',
     });
 
-    const response = await supertest(app.app)
+    const response = await supertest(app)
       .get(`/api/expenses/${createdExpense.body.id as string}`)
       .set('Authorization', `Bearer ${intruder.token}`);
 

@@ -27,24 +27,6 @@ export function isInvoicePaymentDescription(name: string): boolean {
   return INVOICE_PAYMENT_REGEX.test(name);
 }
 
-export function chunkText(text: string, chunkSize = 12000, overlap = 400): string[] {
-  if (text.length <= chunkSize) {
-    return [text];
-  }
-
-  const chunks: string[] = [];
-  let start = 0;
-  while (start < text.length) {
-    const end = Math.min(start + chunkSize, text.length);
-    chunks.push(text.slice(start, end));
-    if (end >= text.length) {
-      break;
-    }
-    start = Math.max(0, end - overlap);
-  }
-  return chunks;
-}
-
 export function parseIsoDate(value: string): Date | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
     return null;
@@ -89,11 +71,11 @@ const BR_MONTHS: Record<string, number> = {
   DEZ: 12,
 };
 
-const BR_AMOUNT_REGEX = /([−\-]?)\s*R\$\s*([\d.]+),(\d{2})/;
+const BR_AMOUNT_REGEX = /([−-]?)\s*R\$\s*([\d.]+),(\d{2})/;
 
-/** Linha típica Nubank: `21 AGO •••• 7353 Mercado X R$ 19,58` */
+/** Card bill line, e.g. `21 AGO •••• 0000 Mercado Exemplo R$ 19,58`. */
 const BR_INVOICE_LINE_REGEX =
-  /^(\d{2})\s+(JAN|FEV|MAR|ABR|MAI|JUN|JUL|AGO|SET|OUT|NOV|DEZ)\s+(?:••••\s+\d{4}\s+)?(.+?)\s+([−\-]?\s*R\$\s*[\d.]+,\d{2})\s*$/gim;
+  /^(\d{2})\s+(JAN|FEV|MAR|ABR|MAI|JUN|JUL|AGO|SET|OUT|NOV|DEZ)\s+(?:••••\s+\d{4}\s+)?(.+?)\s+([−-]?\s*R\$\s*[\d.]+,\d{2})\s*$/gim;
 
 export type StructuredInvoiceLine = {
   name: string;
@@ -117,13 +99,18 @@ export function parseBrMoney(raw: string): number | null {
   return sign * value;
 }
 
-export function inferInvoiceAnchor(text: string): { year: number; month: number } {
+export function inferInvoiceAnchor(text: string): {
+  year: number;
+  month: number;
+} {
   const fatura = text.match(/FATURA\s+\d{1,2}\s+([A-Z]{3})\s+(\d{4})/i);
   if (fatura) {
     const month = BR_MONTHS[fatura[1].toUpperCase()] ?? 12;
     return { year: Number(fatura[2]), month };
   }
-  const vencimento = text.match(/vencimento:\s*\d{1,2}\s+([A-Z]{3})\s+(\d{4})/i);
+  const vencimento = text.match(
+    /vencimento:\s*\d{1,2}\s+([A-Z]{3})\s+(\d{4})/i,
+  );
   if (vencimento) {
     const month = BR_MONTHS[vencimento[1].toUpperCase()] ?? 12;
     return { year: Number(vencimento[2]), month };
@@ -131,7 +118,7 @@ export function inferInvoiceAnchor(text: string): { year: number; month: number 
   return { year: new Date().getFullYear(), month: new Date().getMonth() + 1 };
 }
 
-/** Se o mês da linha for depois do mês da fatura (ex.: DEZ numa fatura de JAN), usa ano anterior. */
+/** A month after the bill's month (DEZ on a JAN bill) belongs to the previous year. */
 export function resolveInvoiceLineYear(
   lineMonth: number,
   anchor: { year: number; month: number },
@@ -142,7 +129,11 @@ export function resolveInvoiceLineYear(
   return anchor.year;
 }
 
-export function brDayMonthToIso(day: number, monthAbbr: string, year: number): string | null {
+export function brDayMonthToIso(
+  day: number,
+  monthAbbr: string,
+  year: number,
+): string | null {
   const month = BR_MONTHS[monthAbbr.toUpperCase()];
   if (!month || day < 1 || day > 31) {
     return null;
@@ -151,10 +142,12 @@ export function brDayMonthToIso(day: number, monthAbbr: string, year: number): s
 }
 
 /**
- * Extrai lançamentos de faturas BR (ex.: Nubank) sem LLM.
- * Ignora totais de cabeçalho e pagamentos (valores negativos / "Pagamento").
+ * Reads the purchases of a card bill. Payments and refunds are kept, but come
+ * back with `suggestedSkip` so that they are not imported as expenses.
  */
-export function extractStructuredInvoiceLines(text: string): StructuredInvoiceLine[] {
+export function extractStructuredInvoiceLines(
+  text: string,
+): StructuredInvoiceLine[] {
   const anchor = inferInvoiceAnchor(text);
   const lines: StructuredInvoiceLine[] = [];
   const seen = new Set<string>();
@@ -163,7 +156,7 @@ export function extractStructuredInvoiceLines(text: string): StructuredInvoiceLi
     const day = Number(match[1]);
     const monthAbbr = match[2];
     const monthNum = BR_MONTHS[monthAbbr.toUpperCase()];
-    let name = match[3].replace(/\s+/g, ' ').trim();
+    const name = match[3].replace(/\s+/g, ' ').trim();
     const amountRaw = match[4];
     const amountSigned = parseBrMoney(amountRaw);
     const year = monthNum
@@ -172,11 +165,6 @@ export function extractStructuredInvoiceLines(text: string): StructuredInvoiceLi
     const date = brDayMonthToIso(day, monthAbbr, year);
 
     if (amountSigned === null || !date || !name) {
-      continue;
-    }
-
-    // Cabeçalho tipo "Filipe … R$ 5.211,85" sem descrição de compra
-    if (/^filipe\b/i.test(name) && name.split(' ').length <= 5) {
       continue;
     }
 
@@ -207,15 +195,102 @@ export function extractStructuredInvoiceLines(text: string): StructuredInvoiceLi
   return lines;
 }
 
+/** `DD/MM/YYYY description 1.234,56`, with a leading minus or a D/C suffix. */
+const STATEMENT_LINE_REGEX =
+  /^(\d{2})\/(\d{2})\/(\d{4})\s+(.+?)\s+([+\-\u2212]?)\s*(?:R\$\s*)?([+\-\u2212]?)(\d{1,3}(?:\.\d{3})+|\d+),(\d{2})(?:\s*([DC]))?\s*$/gim;
+
+const BALANCE_LINE_REGEX = /^saldo\b/i;
+
+export type StructuredStatementLine = {
+  kind: 'EXPENSE' | 'INCOME';
+  name: string;
+  amount: number;
+  date: string;
+};
+
+/**
+ * Reads the movements of a bank statement. Money leaving the account is an
+ * expense, anything else is an income. Balance lines are ignored.
+ */
+export function extractStructuredStatementLines(
+  text: string,
+): StructuredStatementLine[] {
+  const lines: StructuredStatementLine[] = [];
+  for (const match of text.matchAll(STATEMENT_LINE_REGEX)) {
+    const [
+      ,
+      day,
+      month,
+      year,
+      rawName,
+      outerSign,
+      innerSign,
+      whole,
+      cents,
+      flag,
+    ] = match;
+    const date = `${year}-${month}-${day}`;
+    const name = rawName.replace(/\s+/g, ' ').trim();
+    const amount = Number(`${whole.replace(/\./g, '')}.${cents}`);
+    const isRealDate = parseIsoDate(date)?.toISOString().startsWith(date);
+    if (!isRealDate || !(amount > 0) || BALANCE_LINE_REGEX.test(name)) {
+      continue;
+    }
+
+    const sign = outerSign || innerSign;
+    const isDebit =
+      sign === '-' || sign === '\u2212' || flag?.toUpperCase() === 'D';
+    lines.push({ kind: isDebit ? 'EXPENSE' : 'INCOME', name, amount, date });
+  }
+  return lines;
+}
+
+/** Drops payment-gateway prefixes and the installment suffix from a name. */
+export function cleanMerchantName(original: string): string {
+  const cleaned = original
+    .replace(/^(?:MP|IFD|EBN|PAG|NET\s+PGT|VINDI|ASA)\s*\*\s*/i, '')
+    .replace(/\s*-\s*Parcela\s+\d+\s*\/\s*\d+/i, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+  return cleaned || original.trim();
+}
+
 const CATEGORY_RULES: Array<{ category: string; pattern: RegExp }> = [
-  { category: 'FOOD', pattern: /ifood|ifd\*|mercado|super|assa[ií]|condor|outback|lanchonete|restaur|burger|gula|matuto|barbear|betel/i },
-  { category: 'TRANSPORT', pattern: /uber|posto|combust|nutag|rcar|transport|tag\b|estacion/i },
-  { category: 'SUBSCRIPTIONS', pattern: /crunchyroll|linkedin|tiktok|claro|ampernet|loovi|nucel|seguro|plano|assinat|netflix|spotify|vindi/i },
-  { category: 'ENTERTAINMENT', pattern: /cinema|steam|playstation|xbox|evento/i },
-  { category: 'EDUCATION', pattern: /rockfeller|curso|escola|udemy|alura/i },
-  { category: 'HEALTH', pattern: /farmac|drog|hospital|clinica|dent/i },
-  { category: 'HOUSING', pattern: /condom|aluguel|energia|agua|internet|telecom/i },
+  {
+    category: 'HOUSING',
+    pattern: /condom[ií]nio|aluguel|energia|[aá]gua\b|internet|telecom/i,
+  },
+  {
+    category: 'FOOD',
+    pattern: /mercado|padaria|a[cç]ougue|lanchonete|restaur|pizzaria|delivery/i,
+  },
+  {
+    category: 'TRANSPORT',
+    pattern:
+      /posto|combust|gasolina|transport|t[aá]xi|[oô]nibus|metr[oô]\b|ped[aá]gio|estacionamento/i,
+  },
+  {
+    category: 'SUBSCRIPTIONS',
+    pattern: /assinatura|streaming|mensalidade|seguro|plano/i,
+  },
+  { category: 'ENTERTAINMENT', pattern: /cinema|teatro|show\b|jogos|evento/i },
+  { category: 'EDUCATION', pattern: /curso|escola|faculdade|livraria/i },
+  {
+    category: 'HEALTH',
+    pattern: /farm[aá]cia|drogaria|hospital|cl[ií]nica|dent/i,
+  },
 ];
+
+const INCOME_CATEGORY_RULES: Array<{ category: string; pattern: RegExp }> = [
+  { category: 'SALARY', pattern: /sal[aá]rio|folha de pagamento/i },
+];
+
+export function guessIncomeCategory(name: string): string {
+  return (
+    INCOME_CATEGORY_RULES.find(({ pattern }) => pattern.test(name))?.category ??
+    'OTHER'
+  );
+}
 
 export function guessExpenseCategory(name: string): string {
   for (const rule of CATEGORY_RULES) {

@@ -2,10 +2,7 @@ import { generateId } from '../../common/utils/generate-id';
 import { EExpenseCategory } from './enums/EExpenseCategory';
 import { EPaymentMethod } from './enums/EPaymentMethod';
 import { EExpenseStatus } from './enums/EExpenseStatus';
-import {
-  ICreateExpenseInput,
-  IExpense,
-} from './interfaces/expense.interface';
+import { ICreateExpenseInput, IExpense } from './interfaces/expense.interface';
 
 const REFERENCE_MONTH_REGEX = /^\d{4}-(0[1-9]|1[0-2])$/;
 

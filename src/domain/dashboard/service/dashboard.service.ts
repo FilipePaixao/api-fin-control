@@ -62,9 +62,12 @@ export class DashboardService implements IDashboardService {
     const totals = resolvedExpenses.reduce(
       (acc, expense) => {
         acc.totalExpenses += expense.amount;
-        if (expense.status === EExpenseStatus.PAID) acc.totalPaid += expense.amount;
-        if (expense.status === EExpenseStatus.PENDING) acc.totalPending += expense.amount;
-        if (expense.status === EExpenseStatus.OVERDUE) acc.totalOverdue += expense.amount;
+        if (expense.status === EExpenseStatus.PAID)
+          acc.totalPaid += expense.amount;
+        if (expense.status === EExpenseStatus.PENDING)
+          acc.totalPending += expense.amount;
+        if (expense.status === EExpenseStatus.OVERDUE)
+          acc.totalOverdue += expense.amount;
         return acc;
       },
       { totalExpenses: 0, totalPaid: 0, totalPending: 0, totalOverdue: 0 },
@@ -92,12 +95,19 @@ export class DashboardService implements IDashboardService {
     };
   }
 
-  private buildIncomesByCategory(incomes: IIncome[]): IDashboardByIncomeCategory[] {
+  private buildIncomesByCategory(
+    incomes: IIncome[],
+  ): IDashboardByIncomeCategory[] {
     return Object.values(EIncomeCategory).map((category) => {
-      const incomesInCategory = incomes.filter((income) => income.category === category);
+      const incomesInCategory = incomes.filter(
+        (income) => income.category === category,
+      );
       return {
         category,
-        total: incomesInCategory.reduce((acc, income) => acc + income.amount, 0),
+        total: incomesInCategory.reduce(
+          (acc, income) => acc + income.amount,
+          0,
+        ),
         received: incomesInCategory
           .filter((income) => income.status === EIncomeStatus.RECEIVED)
           .reduce((acc, income) => acc + income.amount, 0),
@@ -115,7 +125,10 @@ export class DashboardService implements IDashboardService {
       );
       return {
         category,
-        total: expensesInCategory.reduce((acc, expense) => acc + expense.amount, 0),
+        total: expensesInCategory.reduce(
+          (acc, expense) => acc + expense.amount,
+          0,
+        ),
         paid: expensesInCategory
           .filter((expense) => expense.status === EExpenseStatus.PAID)
           .reduce((acc, expense) => acc + expense.amount, 0),

@@ -18,55 +18,53 @@ import { isOnboardingRequired } from '../utils/user-profile.utils';
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const CPF_REGEX = /^\d{11}$/;
 const CNPJ_REGEX = /^\d{14}$/;
-const PASSWORD_REGEX =
-  /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)[A-Za-z\d@$!%*?&]{8,}$/;
+const PASSWORD_REGEX = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)[A-Za-z\d@$!%*?&]{8,}$/;
 const ZIP_CODE_REGEX = /^\d{8}$/;
 const STATE_REGEX = /^[A-Z]{2}$/;
 
+/** A user that passed every structural rule, ready to be stored. */
 export class UserServiceEntity implements IUser {
-  id: string;
-  name: string;
-  email: string;
-  passwordHash?: string;
-  document?: IDocument;
-  salary?: ISalary;
-  age?: number;
-  profile?: IUserProfile;
-  createdAt: Date;
-  updatedAt?: Date;
+  readonly id: string;
+  readonly name: string;
+  readonly email: string;
+  readonly createdAt: Date;
+  readonly updatedAt?: Date;
+  readonly age?: number;
+  readonly document?: IDocument;
+  readonly passwordHash?: string;
+  readonly profile?: IUserProfile;
+  readonly salary?: ISalary;
 
-  constructor(user: IUser) {
-    this.validateUser(user);
-    this.id = user.id || generateId();
-    this.name = user.name.trim();
-    this.email = user.email.trim().toLowerCase();
-    this.passwordHash = user.passwordHash;
-    this.document = user.document;
-    this.salary = user.salary;
-    this.age = user.age;
-    this.profile = user.profile;
-    this.createdAt = user.createdAt || new Date();
-    this.updatedAt = user.updatedAt;
+  constructor(input: IUser) {
+    UserServiceEntity.validateIdentity(input);
+    if (input.document) UserServiceEntity.validateDocument(input.document);
+    if (input.salary) UserServiceEntity.validateSalary(input.salary);
+    if (input.profile) UserServiceEntity.validateProfile(input.profile);
+
+    const { age, document, passwordHash, profile, salary, updatedAt } = input;
+    this.id = input.id || generateId();
+    this.name = input.name.trim();
+    this.email = input.email.trim().toLowerCase();
+    this.createdAt = input.createdAt ?? new Date();
+    Object.assign(this, {
+      age,
+      document,
+      passwordHash,
+      profile,
+      salary,
+      updatedAt,
+    });
   }
 
-  private validateUser(user: IUser): void {
-    if (!user.name?.trim()) {
+  static validateIdentity(input: Pick<IUser, 'name' | 'email' | 'age'>): void {
+    if (!input.name?.trim()) {
       throw new Error('Name is required');
     }
-    if (!user.email?.trim() || !EMAIL_REGEX.test(user.email)) {
+    if (!EMAIL_REGEX.test(input.email?.trim() ?? '')) {
       throw new Error('Please provide a valid email address');
     }
-    if (user.document) {
-      this.validateDocument(user.document);
-    }
-    if (user.age !== undefined && (user.age < 0 || user.age > 150)) {
+    if (input.age !== undefined && (input.age < 0 || input.age > 150)) {
       throw new Error('Age must be between 0 and 150');
-    }
-    if (user.salary) {
-      this.validateSalary(user.salary);
-    }
-    if (user.profile) {
-      UserServiceEntity.validateProfile(user.profile);
     }
   }
 
@@ -77,7 +75,10 @@ export class UserServiceEntity implements IUser {
     if (!document.value?.trim()) {
       throw new Error('Document value is required');
     }
-    if (document.type === EDocumentType.CPF && !CPF_REGEX.test(document.value)) {
+    if (
+      document.type === EDocumentType.CPF &&
+      !CPF_REGEX.test(document.value)
+    ) {
       throw new Error('CPF must contain 11 digits');
     }
     if (
@@ -122,7 +123,10 @@ export class UserServiceEntity implements IUser {
     if (!address.city?.trim()) {
       throw new Error('City is required');
     }
-    if (!address.state?.trim() || !STATE_REGEX.test(address.state.trim().toUpperCase())) {
+    if (
+      !address.state?.trim() ||
+      !STATE_REGEX.test(address.state.trim().toUpperCase())
+    ) {
       throw {
         status: 400,
         errorCode: EErrorCode.ADDRESS_INVALID_STATE,
@@ -173,14 +177,6 @@ export class UserServiceEntity implements IUser {
       complement: address.complement?.trim() || undefined,
     };
   }
-
-  private validateDocument(document: IDocument): void {
-    UserServiceEntity.validateDocument(document);
-  }
-
-  private validateSalary(salary: ISalary): void {
-    UserServiceEntity.validateSalary(salary);
-  }
 }
 
 export class RegisterUserServiceEntity implements IUser {
@@ -193,7 +189,9 @@ export class RegisterUserServiceEntity implements IUser {
   createdAt: Date;
   updatedAt?: Date;
 
-  constructor(input: IRegisterUserInput & { passwordHash: string; id?: string }) {
+  constructor(
+    input: IRegisterUserInput & { passwordHash: string; id?: string },
+  ) {
     RegisterUserServiceEntity.validateRegisterInput(input);
     this.id = input.id || generateId();
     this.name = input.name.trim();
@@ -205,21 +203,13 @@ export class RegisterUserServiceEntity implements IUser {
   }
 
   static validateRegisterInput(input: IRegisterUserInput): void {
-    if (!input.name?.trim()) {
-      throw new Error('Name is required');
-    }
-    if (!input.email?.trim() || !EMAIL_REGEX.test(input.email)) {
-      throw new Error('Please provide a valid email address');
-    }
+    UserServiceEntity.validateIdentity(input);
     if (!input.password || !PASSWORD_REGEX.test(input.password)) {
       throw new Error(
         'Password must be at least 8 characters with uppercase, lowercase and number',
       );
     }
     UserServiceEntity.validateDocument(input.document);
-    if (input.age !== undefined && (input.age < 0 || input.age > 150)) {
-      throw new Error('Age must be between 0 and 150');
-    }
   }
 }
 

@@ -32,7 +32,9 @@ describe('When deleting expense by id from owner user', () => {
 
     await expenseService.deleteExpenseById('user-1', 'expense-1');
 
-    expect(expenseRepositoryWrite.deleteExpenseById).toHaveBeenCalledWith('expense-1');
+    expect(expenseRepositoryWrite.deleteExpenseById).toHaveBeenCalledWith(
+      'expense-1',
+    );
   });
 });
 

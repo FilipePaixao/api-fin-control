@@ -1,29 +1,14 @@
-import {
-  REGIONAL_CACHE_TTL_HOURS,
-  ZONEVAL_API_KEY,
-  ZONEVAL_API_SECRET,
-  ZONEVAL_BASE_URL,
-} from '../env-constants/env.constants';
+import { REGIONAL_CACHE_TTL_HOURS } from '../env-constants/env.constants';
 import { RegionalEconomicsService } from '../../domain/regional-economics/service/regional-economics.service';
-import { FipeZapDataProvider } from '../../infraestructure/data/fipe-zap-data.provider';
-import { ViaCepProvider } from '../../infraestructure/external/via-cep/via-cep.provider';
-import { ZonevalProvider } from '../../infraestructure/external/zoneval/zoneval.provider';
+import { RegionalFixtureProvider } from '../../infraestructure/data/providers/regional-fixture.provider';
 
 export class RegionalEconomicsServiceFactory {
   static create(): RegionalEconomicsService {
-    const zonevalProvider =
-      ZONEVAL_API_KEY && ZONEVAL_API_SECRET
-        ? new ZonevalProvider({
-            apiKey: ZONEVAL_API_KEY,
-            apiSecret: ZONEVAL_API_SECRET,
-            baseUrl: ZONEVAL_BASE_URL,
-          })
-        : undefined;
-
+    const fixtures = new RegionalFixtureProvider();
     return new RegionalEconomicsService({
-      fipeZapDataProvider: new FipeZapDataProvider(),
-      viaCepProvider: new ViaCepProvider(),
-      zonevalProvider,
+      regionalCostDataProvider: fixtures,
+      zipCodeProvider: fixtures,
+      zipCodeRentProvider: fixtures,
       cacheTtlMs: REGIONAL_CACHE_TTL_HOURS * 60 * 60 * 1000,
     });
   }

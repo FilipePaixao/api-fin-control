@@ -1,4 +1,4 @@
-import { IThrowedError } from '@sauvvitech/st-packages';
+import { IDomainError } from '../../common/errors/domain-error';
 import { EErrorCode } from '../../common/errors/enums/EErrorCode';
 import { EIncomeStatus } from '../entity/enums/EIncomeStatus';
 import { IncomeServiceEntity } from '../entity/income.entity';
@@ -9,18 +9,27 @@ import {
   IReceiveIncomeInput,
   IUpdateIncomeInput,
 } from '../interfaces/income.service.interface';
-import { ICreateIncomeInput, IIncome } from '../entity/interfaces/income.interface';
+import {
+  ICreateIncomeInput,
+  IIncome,
+} from '../entity/interfaces/income.interface';
 
 export class IncomeService implements IIncomeService {
   private readonly incomeRepositoryRead: IParamsIncomeService['incomeRepositoryRead'];
   private readonly incomeRepositoryWrite: IParamsIncomeService['incomeRepositoryWrite'];
 
-  constructor({ incomeRepositoryRead, incomeRepositoryWrite }: IParamsIncomeService) {
+  constructor({
+    incomeRepositoryRead,
+    incomeRepositoryWrite,
+  }: IParamsIncomeService) {
     this.incomeRepositoryRead = incomeRepositoryRead;
     this.incomeRepositoryWrite = incomeRepositoryWrite;
   }
 
-  async createIncome(userId: string, payload: ICreateIncomeInput): Promise<IIncome> {
+  async createIncome(
+    userId: string,
+    payload: ICreateIncomeInput,
+  ): Promise<IIncome> {
     const incomeEntity = new IncomeServiceEntity({
       ...payload,
       userId,
@@ -46,7 +55,10 @@ export class IncomeService implements IIncomeService {
     return this.incomeRepositoryWrite.createManyIncomes(incomes);
   }
 
-  async listIncomes(userId: string, filters: IIncomeFilters): Promise<IIncome[]> {
+  async listIncomes(
+    userId: string,
+    filters: IIncomeFilters,
+  ): Promise<IIncome[]> {
     return this.incomeRepositoryRead.listIncomes({
       userId,
       category: filters.category,
@@ -66,7 +78,8 @@ export class IncomeService implements IIncomeService {
     incomeId: string,
     payload: IUpdateIncomeInput,
   ): Promise<IIncome> {
-    const currentIncome = await this.incomeRepositoryRead.findIncomeById(incomeId);
+    const currentIncome =
+      await this.incomeRepositoryRead.findIncomeById(incomeId);
     this.assertIncomeOwnershipOrNotFound(currentIncome, userId, incomeId);
 
     if (payload.amount !== undefined && payload.amount <= 0) {
@@ -74,7 +87,7 @@ export class IncomeService implements IIncomeService {
         status: 400,
         errorCode: EErrorCode.FIELD_INVALID,
         message: 'Income amount must be greater than zero',
-      } as IThrowedError;
+      } as IDomainError;
     }
 
     const mergedIncome = {
@@ -89,14 +102,18 @@ export class IncomeService implements IIncomeService {
       throw {
         status: 400,
         errorCode: EErrorCode.FIELD_INVALID,
-        message: error instanceof Error ? error.message : 'Invalid income payload',
-      } as IThrowedError;
+        message:
+          error instanceof Error ? error.message : 'Invalid income payload',
+      } as IDomainError;
     }
 
-    const updatedIncome = await this.incomeRepositoryWrite.updateIncomeById(incomeId, {
-      ...payload,
-      updatedAt: new Date(),
-    });
+    const updatedIncome = await this.incomeRepositoryWrite.updateIncomeById(
+      incomeId,
+      {
+        ...payload,
+        updatedAt: new Date(),
+      },
+    );
     this.assertIncomeOwnershipOrNotFound(updatedIncome, userId, incomeId);
     return updatedIncome;
   }
@@ -115,11 +132,14 @@ export class IncomeService implements IIncomeService {
     const income = await this.incomeRepositoryRead.findIncomeById(incomeId);
     this.assertIncomeOwnershipOrNotFound(income, userId, incomeId);
 
-    const updatedIncome = await this.incomeRepositoryWrite.updateIncomeById(incomeId, {
-      status: EIncomeStatus.RECEIVED,
-      receivedAt: payload.receivedAt || new Date(),
-      updatedAt: new Date(),
-    });
+    const updatedIncome = await this.incomeRepositoryWrite.updateIncomeById(
+      incomeId,
+      {
+        status: EIncomeStatus.RECEIVED,
+        receivedAt: payload.receivedAt || new Date(),
+        updatedAt: new Date(),
+      },
+    );
     this.assertIncomeOwnershipOrNotFound(updatedIncome, userId, incomeId);
     return updatedIncome;
   }
@@ -135,7 +155,7 @@ export class IncomeService implements IIncomeService {
         errorCode: EErrorCode.RESOURCE_NOT_FOUND,
         message: 'Income not found',
         details: { incomeId },
-      } as IThrowedError;
+      } as IDomainError;
     }
   }
 }

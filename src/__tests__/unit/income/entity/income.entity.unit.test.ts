@@ -17,14 +17,15 @@ describe('IncomeServiceEntity', () => {
   });
 
   it('Should reject invalid amount', () => {
-    expect(() =>
-      new IncomeServiceEntity({
-        userId: 'user-1',
-        name: 'Invalid',
-        amount: 0,
-        category: EIncomeCategory.SALARY,
-        referenceMonth: '2026-06',
-      }),
+    expect(
+      () =>
+        new IncomeServiceEntity({
+          userId: 'user-1',
+          name: 'Invalid',
+          amount: 0,
+          category: EIncomeCategory.SALARY,
+          referenceMonth: '2026-06',
+        }),
     ).toThrow('Income amount must be greater than zero');
   });
 });

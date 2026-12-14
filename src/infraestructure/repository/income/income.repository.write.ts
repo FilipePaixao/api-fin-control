@@ -1,84 +1,36 @@
-import { IThrowedError, serviceLogErrorHandler } from '@sauvvitech/st-packages';
-import { EErrorCode } from '../../../domain/common/errors/enums/EErrorCode';
 import { IIncome } from '../../../domain/income/entity/interfaces/income.interface';
 import { IIncomeRepositoryWrite } from '../../../domain/income/repository/income.repository.write';
-import { IncomeModel } from '../../db/mongo/models/income.model';
-import { dbToInternal, internalToDb } from './adapters/income.adapter';
+import { localDatabase } from '../../db/local/local-database';
+import { guardPersistence } from '../persistence-guard';
 
 export class IncomeRepositoryWrite implements IIncomeRepositoryWrite {
-  async createIncome(income: IIncome): Promise<IIncome> {
-    try {
-      const createdIncome = await IncomeModel.create(internalToDb(income));
-      return dbToInternal(createdIncome);
-    } catch (error: any) {
-      serviceLogErrorHandler(error, {
-        eventName: 'IncomeRepositoryWrite.createIncome',
-        eventData: { incomeId: income.id, userId: income.userId },
-      });
-      throw {
-        status: 500,
-        errorCode: EErrorCode.DATABASE_ERROR,
-      } as IThrowedError;
-    }
+  constructor(private readonly incomes = localDatabase.incomes) {}
+
+  createIncome(income: IIncome): Promise<IIncome> {
+    return guardPersistence('incomes.create', () =>
+      this.incomes.insert(income),
+    );
   }
 
-  async createManyIncomes(incomes: IIncome[]): Promise<IIncome[]> {
-    try {
-      if (!incomes.length) {
-        return [];
-      }
-      const createdIncomes = await IncomeModel.insertMany(
-        incomes.map((income) => internalToDb(income)),
-      );
-      return createdIncomes.map(dbToInternal);
-    } catch (error: any) {
-      serviceLogErrorHandler(error, {
-        eventName: 'IncomeRepositoryWrite.createManyIncomes',
-        eventData: { count: incomes.length },
-      });
-      throw {
-        status: 500,
-        errorCode: EErrorCode.DATABASE_ERROR,
-      } as IThrowedError;
-    }
+  createManyIncomes(incomes: IIncome[]): Promise<IIncome[]> {
+    return guardPersistence('incomes.createMany', () =>
+      this.incomes.insertMany(incomes),
+    );
   }
 
-  async updateIncomeById(
+  updateIncomeById(
     id: string,
     payload: Partial<IIncome>,
   ): Promise<IIncome | null> {
-    try {
-      const updatedIncome = await IncomeModel.findOneAndUpdate(
-        { id },
-        { $set: payload },
-        { new: true },
-      );
-      return updatedIncome ? dbToInternal(updatedIncome) : null;
-    } catch (error: any) {
-      serviceLogErrorHandler(error, {
-        eventName: 'IncomeRepositoryWrite.updateIncomeById',
-        eventData: { id, payload },
-      });
-      throw {
-        status: 500,
-        errorCode: EErrorCode.DATABASE_ERROR,
-      } as IThrowedError;
-    }
+    return guardPersistence('incomes.update', () =>
+      this.incomes.update(id, payload),
+    );
   }
 
-  async deleteIncomeById(id: string): Promise<IIncome | null> {
-    try {
-      const deletedIncome = await IncomeModel.findOneAndDelete({ id });
-      return deletedIncome ? dbToInternal(deletedIncome) : null;
-    } catch (error: any) {
-      serviceLogErrorHandler(error, {
-        eventName: 'IncomeRepositoryWrite.deleteIncomeById',
-        eventData: { id },
-      });
-      throw {
-        status: 500,
-        errorCode: EErrorCode.DATABASE_ERROR,
-      } as IThrowedError;
-    }
+  deleteIncomeById(id: string): Promise<IIncome | null> {
+    return guardPersistence(
+      'incomes.delete',
+      () => this.incomes.remove({ id })[0] ?? null,
+    );
   }
 }

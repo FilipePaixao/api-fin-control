@@ -13,15 +13,11 @@ export interface IUserProfile {
 }
 
 export type OnboardingField =
-  | 'address'
-  | 'occupationArea'
-  | 'investmentProfile'
-  | 'livingSituation';
+  'address' | 'occupationArea' | 'investmentProfile' | 'livingSituation';
 
 export interface IOnboardingStatus {
   completed: boolean;
   verificationStatus: EUserVerificationStatus;
   currentField?: OnboardingField;
   missingFields: OnboardingField[];
-  onboardingConversationId?: string;
 }

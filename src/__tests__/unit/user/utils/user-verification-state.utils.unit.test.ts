@@ -6,7 +6,6 @@ import { EErrorCode } from '../../../../domain/common/errors/enums/EErrorCode';
 import {
   assertFieldAllowedForStatus,
   assertStatusAllowsCompletion,
-  buildStepContext,
   getExpectedField,
   getMissingFieldsFromStatus,
   getNextStatus,
@@ -14,17 +13,19 @@ import {
 } from '../../../../domain/user/utils/user-verification-state.utils';
 
 const address = {
-  zipCode: '01310100',
-  street: 'Av Paulista',
-  neighborhood: 'Bela Vista',
-  city: 'São Paulo',
-  state: 'SP',
+  zipCode: '00110000',
+  street: 'Avenida das Marés',
+  neighborhood: 'Cais Novo',
+  city: 'Porto Aurora',
+  state: 'AX',
   number: '100',
 };
 
 describe('When resolving user verification status', () => {
   it('Should start at PENDING_ADDRESS for empty profile', () => {
-    expect(resolveVerificationStatus()).toBe(EUserVerificationStatus.PENDING_ADDRESS);
+    expect(resolveVerificationStatus()).toBe(
+      EUserVerificationStatus.PENDING_ADDRESS,
+    );
   });
 
   it('Should advance through statuses based on filled fields', () => {
@@ -60,7 +61,9 @@ describe('When resolving user verification status', () => {
       verificationStatus: EUserVerificationStatus.COMPLETED,
     };
 
-    expect(resolveVerificationStatus(profile)).toBe(EUserVerificationStatus.COMPLETED);
+    expect(resolveVerificationStatus(profile)).toBe(
+      EUserVerificationStatus.COMPLETED,
+    );
   });
 });
 
@@ -69,9 +72,9 @@ describe('When transitioning verification status', () => {
     expect(getNextStatus(EUserVerificationStatus.PENDING_ADDRESS)).toBe(
       EUserVerificationStatus.PENDING_OCCUPATION,
     );
-    expect(getNextStatus(EUserVerificationStatus.PENDING_LIVING_SITUATION)).toBe(
-      EUserVerificationStatus.READY_TO_COMPLETE,
-    );
+    expect(
+      getNextStatus(EUserVerificationStatus.PENDING_LIVING_SITUATION),
+    ).toBe(EUserVerificationStatus.READY_TO_COMPLETE);
     expect(getNextStatus(EUserVerificationStatus.READY_TO_COMPLETE)).toBe(
       EUserVerificationStatus.COMPLETED,
     );
@@ -81,15 +84,15 @@ describe('When transitioning verification status', () => {
     expect(getExpectedField(EUserVerificationStatus.PENDING_OCCUPATION)).toBe(
       'occupationArea',
     );
-    expect(getExpectedField(EUserVerificationStatus.READY_TO_COMPLETE)).toBeUndefined();
+    expect(
+      getExpectedField(EUserVerificationStatus.READY_TO_COMPLETE),
+    ).toBeUndefined();
   });
 
   it('Should list missing fields from current status', () => {
-    expect(getMissingFieldsFromStatus(EUserVerificationStatus.PENDING_OCCUPATION)).toEqual([
-      'occupationArea',
-      'investmentProfile',
-      'livingSituation',
-    ]);
+    expect(
+      getMissingFieldsFromStatus(EUserVerificationStatus.PENDING_OCCUPATION),
+    ).toEqual(['occupationArea', 'investmentProfile', 'livingSituation']);
   });
 });
 
@@ -132,20 +135,5 @@ describe('When asserting field permissions by status', () => {
         errorCode: EErrorCode.ONBOARDING_INVALID_STATE,
       });
     }
-  });
-});
-
-describe('When building step context for onboarding AI', () => {
-  it('Should include the expected field for collection statuses', () => {
-    const context = buildStepContext(EUserVerificationStatus.PENDING_INVESTMENT_PROFILE);
-
-    expect(context).toContain('PENDING_INVESTMENT_PROFILE');
-    expect(context).toContain('investmentProfile');
-  });
-
-  it('Should instruct to complete when status is READY_TO_COMPLETE', () => {
-    const context = buildStepContext(EUserVerificationStatus.READY_TO_COMPLETE);
-
-    expect(context).toContain('propose_complete_onboarding');
   });
 });

@@ -30,7 +30,9 @@ export function getCurrentReferenceMonth(
   const month = parts.find((part) => part.type === 'month')?.value;
 
   if (!year || !month) {
-    throw new Error(`Unable to resolve reference month for timezone ${timezone}`);
+    throw new Error(
+      `Unable to resolve reference month for timezone ${timezone}`,
+    );
   }
 
   return `${year}-${month}`;
@@ -55,12 +57,21 @@ export function resolveReferenceMonth(raw?: unknown): string {
   return normalized ?? getCurrentReferenceMonth();
 }
 
-export function parseReferenceMonth(value: string): { year: number; month: number } {
+export function parseReferenceMonth(value: string): {
+  year: number;
+  month: number;
+} {
   const [year, month] = value.split('-').map(Number);
-  return { year: year || new Date().getFullYear(), month: month || new Date().getMonth() + 1 };
+  return {
+    year: year || new Date().getFullYear(),
+    month: month || new Date().getMonth() + 1,
+  };
 }
 
-export function addMonthsToReferenceMonth(value: string, delta: number): string {
+export function addMonthsToReferenceMonth(
+  value: string,
+  delta: number,
+): string {
   const { year, month } = parseReferenceMonth(value);
   const date = new Date(year, month - 1 + delta, 1);
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;

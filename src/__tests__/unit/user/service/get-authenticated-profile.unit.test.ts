@@ -13,7 +13,10 @@ describe('When getting an authenticated profile for an existing user', () => {
       findUserById: jest.fn().mockResolvedValue(userData),
     });
     const userRepositoryWrite = createUserRepositoryWriteMock();
-    const userService = new UserService({ userRepositoryRead, userRepositoryWrite });
+    const userService = new UserService({
+      userRepositoryRead,
+      userRepositoryWrite,
+    });
 
     const profile = await userService.getAuthenticatedProfile(userData.id);
 
@@ -32,14 +35,17 @@ describe('When getting an authenticated profile for a missing user', () => {
       findUserById: jest.fn().mockResolvedValue(null),
     });
     const userRepositoryWrite = createUserRepositoryWriteMock();
-    const userService = new UserService({ userRepositoryRead, userRepositoryWrite });
+    const userService = new UserService({
+      userRepositoryRead,
+      userRepositoryWrite,
+    });
 
-    await expect(userService.getAuthenticatedProfile('missing-id')).rejects.toMatchObject(
-      {
-        status: 404,
-        errorCode: EErrorCode.RESOURCE_NOT_FOUND,
-        details: { id: 'missing-id' },
-      },
-    );
+    await expect(
+      userService.getAuthenticatedProfile('missing-id'),
+    ).rejects.toMatchObject({
+      status: 404,
+      errorCode: EErrorCode.RESOURCE_NOT_FOUND,
+      details: { id: 'missing-id' },
+    });
   });
 });

@@ -7,7 +7,9 @@ import {
 
 describe('expense-status utils', () => {
   it('marks PENDING with past dueDate as OVERDUE', () => {
-    const startOfToday = getStartOfTodaySaoPaulo(new Date('2026-09-24T15:00:00.000Z'));
+    const startOfToday = getStartOfTodaySaoPaulo(
+      new Date('2026-09-24T15:00:00.000Z'),
+    );
     const expense = {
       id: '1',
       userId: 'user-1',
@@ -21,11 +23,15 @@ describe('expense-status utils', () => {
       updatedAt: new Date(),
     };
 
-    expect(resolveExpenseStatus(expense, startOfToday).status).toBe(EExpenseStatus.OVERDUE);
+    expect(resolveExpenseStatus(expense, startOfToday).status).toBe(
+      EExpenseStatus.OVERDUE,
+    );
   });
 
   it('keeps PENDING without dueDate', () => {
-    const startOfToday = getStartOfTodaySaoPaulo(new Date('2026-09-24T15:00:00.000Z'));
+    const startOfToday = getStartOfTodaySaoPaulo(
+      new Date('2026-09-24T15:00:00.000Z'),
+    );
     const expense = {
       id: '1',
       userId: 'user-1',
@@ -38,6 +44,8 @@ describe('expense-status utils', () => {
       updatedAt: new Date(),
     };
 
-    expect(resolveExpenseStatus(expense, startOfToday).status).toBe(EExpenseStatus.PENDING);
+    expect(resolveExpenseStatus(expense, startOfToday).status).toBe(
+      EExpenseStatus.PENDING,
+    );
   });
 });

@@ -1,9 +1,8 @@
+import { localDatabase } from '../../../../infraestructure/db/local/local-database';
 import { DashboardServiceFactory } from '../../../../configuration/factory/dashboard.service.factory';
 import { EExpenseCategory } from '../../../../domain/expense/entity/enums/EExpenseCategory';
 import { EExpenseStatus } from '../../../../domain/expense/entity/enums/EExpenseStatus';
 import { ECurrency } from '../../../../domain/user/entity/enums/ECurrency';
-import { ExpenseModel } from '../../../../infraestructure/db/mongo/models/expense.model';
-import { UserModel } from '../../../../infraestructure/db/mongo/models/user.model';
 import { validUserMock } from '../../../__mocks__/user.mock';
 
 const dashboardService = DashboardServiceFactory.create();
@@ -19,9 +18,9 @@ describe('When getting dashboard summary with persisted salary and expenses', ()
         updatedAt: new Date(),
       },
     });
-    await UserModel.create(user);
+    localDatabase.users.insert(user);
 
-    await ExpenseModel.insertMany([
+    localDatabase.expenses.insertMany([
       {
         id: 'expense-month-a',
         userId: user.id,
@@ -30,6 +29,8 @@ describe('When getting dashboard summary with persisted salary and expenses', ()
         category: EExpenseCategory.HOUSING,
         status: EExpenseStatus.PAID,
         referenceMonth: '2026-06',
+        createdAt: new Date(),
+        updatedAt: new Date(),
       },
       {
         id: 'expense-month-b',
@@ -39,10 +40,15 @@ describe('When getting dashboard summary with persisted salary and expenses', ()
         category: EExpenseCategory.HEALTH,
         status: EExpenseStatus.PENDING,
         referenceMonth: '2026-05',
+        createdAt: new Date(),
+        updatedAt: new Date(),
       },
     ]);
 
-    const summary = await dashboardService.getDashboardSummary(user.id, '2026-06');
+    const summary = await dashboardService.getDashboardSummary(
+      user.id,
+      '2026-06',
+    );
 
     expect(summary.salary).toBe(7000);
     expect(summary.currency).toBe(ECurrency.BRL);
@@ -57,9 +63,12 @@ describe('When getting dashboard summary with persisted salary and expenses', ()
 describe('When getting dashboard summary for user without salary and expenses', () => {
   it('Should return nullable salary and zero totals', async () => {
     const user = validUserMock();
-    await UserModel.create(user);
+    localDatabase.users.insert(user);
 
-    const summary = await dashboardService.getDashboardSummary(user.id, '2026-06');
+    const summary = await dashboardService.getDashboardSummary(
+      user.id,
+      '2026-06',
+    );
 
     expect(summary.salary).toBeNull();
     expect(summary.currency).toBeNull();

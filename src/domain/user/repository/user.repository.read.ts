@@ -1,9 +1,12 @@
-import { IUser } from '../entity/interfaces/user.interface';
+import type { IUser } from '../entity/interfaces/user.interface';
 
+type MaybeUser = Promise<IUser | null>;
+
+/** Queries. Results never include the password hash unless the name says so. */
 export interface IUserRepositoryRead {
-  findUserByEmail(email: string): Promise<IUser | null>;
-  findUserByEmailWithPasswordHash(email: string): Promise<IUser | null>;
-  findUserById(id: string): Promise<IUser | null>;
-  findUserByDocument(documentValue: string): Promise<IUser | null>;
+  findUserById(id: string): MaybeUser;
+  findUserByEmail(email: string): MaybeUser;
+  findUserByEmailWithPasswordHash(email: string): MaybeUser;
+  findUserByDocument(documentValue: string): MaybeUser;
   listUsers(filter: Partial<IUser>): Promise<IUser[]>;
 }

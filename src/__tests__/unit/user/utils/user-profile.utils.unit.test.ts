@@ -14,11 +14,11 @@ const completeProfile: IUserProfile = {
   investmentProfile: EInvestmentProfile.MODERATE,
   livingSituation: ELivingSituation.WITH_PARENTS,
   address: {
-    zipCode: '01310100',
-    street: 'Av Paulista',
-    neighborhood: 'Bela Vista',
-    city: 'São Paulo',
-    state: 'SP',
+    zipCode: '00110000',
+    street: 'Avenida das Marés',
+    neighborhood: 'Cais Novo',
+    city: 'Porto Aurora',
+    state: 'AX',
     number: '100',
   },
   onboardingCompletedAt: new Date(),
@@ -36,8 +36,11 @@ describe('When evaluating onboarding profile completeness', () => {
   });
 
   it('Should mark profile data complete when required fields are filled', () => {
-    const { onboardingCompletedAt: _completedAt, verificationStatus: _status, ...profileWithoutCompletion } =
-      completeProfile;
+    const {
+      onboardingCompletedAt: _completedAt,
+      verificationStatus: _status,
+      ...profileWithoutCompletion
+    } = completeProfile;
 
     expect(isProfileDataComplete(profileWithoutCompletion)).toBe(true);
     expect(isOnboardingComplete(completeProfile)).toBe(true);
@@ -45,8 +48,11 @@ describe('When evaluating onboarding profile completeness', () => {
   });
 
   it('Should require onboarding completion timestamp', () => {
-    const { onboardingCompletedAt: _completedAt, verificationStatus: _status, ...profileWithoutCompletion } =
-      completeProfile;
+    const {
+      onboardingCompletedAt: _completedAt,
+      verificationStatus: _status,
+      ...profileWithoutCompletion
+    } = completeProfile;
 
     expect(isOnboardingComplete(profileWithoutCompletion)).toBe(false);
     expect(isOnboardingRequired(profileWithoutCompletion)).toBe(true);

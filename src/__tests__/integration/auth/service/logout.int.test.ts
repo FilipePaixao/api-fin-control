@@ -1,6 +1,6 @@
+import { localDatabase } from '../../../../infraestructure/db/local/local-database';
 import { createHash } from 'crypto';
 import { AuthServiceFactory } from '../../../../configuration/factory/auth.service.factory';
-import { RefreshTokenModel } from '../../../../infraestructure/db/mongo/models/refresh-token.model';
 import { registerAndLoginUser } from '../../helpers/auth.helper';
 
 const authService = AuthServiceFactory.create();
@@ -14,7 +14,7 @@ describe('When logging out with a valid refresh token in AuthService', () => {
     const tokenHash = createHash('sha256')
       .update(loginTokens.refreshToken)
       .digest('hex');
-    const revokedToken = await RefreshTokenModel.findOne({ tokenHash });
+    const revokedToken = localDatabase.refreshTokens.findOne({ tokenHash });
 
     expect(revokedToken?.revokedAt).toBeDefined();
   });

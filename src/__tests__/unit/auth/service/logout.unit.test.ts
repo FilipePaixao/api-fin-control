@@ -43,7 +43,9 @@ describe('When logging out with valid refresh token in AuthService', () => {
         findByTokenHash: jest.fn().mockResolvedValue({
           id: 'stored-token-id',
           userId: 'user-id',
-          tokenHash: createHash('sha256').update(refreshTokenValue).digest('hex'),
+          tokenHash: createHash('sha256')
+            .update(refreshTokenValue)
+            .digest('hex'),
           expiresAt: new Date(Date.now() + 600_000),
           createdAt: new Date(),
         }),
@@ -55,6 +57,8 @@ describe('When logging out with valid refresh token in AuthService', () => {
 
     await authService.logout({ refreshToken: refreshTokenValue });
 
-    expect(refreshTokenRepositoryWrite.revokeById).toHaveBeenCalledWith('stored-token-id');
+    expect(refreshTokenRepositoryWrite.revokeById).toHaveBeenCalledWith(
+      'stored-token-id',
+    );
   });
 });

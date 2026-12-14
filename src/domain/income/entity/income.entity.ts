@@ -28,7 +28,9 @@ export class IncomeServiceEntity implements IIncome {
     this.referenceMonth = income.referenceMonth;
     this.receivedAt = income.receivedAt;
     this.status =
-      'status' in income && income.status ? income.status : EIncomeStatus.EXPECTED;
+      'status' in income && income.status
+        ? income.status
+        : EIncomeStatus.EXPECTED;
     this.source = income.source?.trim();
     this.createdAt =
       'createdAt' in income && income.createdAt ? income.createdAt : new Date();
@@ -61,7 +63,10 @@ export class IncomeServiceEntity implements IIncome {
     ) {
       throw new Error('Invalid income category');
     }
-    if (income.status && !Object.values(EIncomeStatus).includes(income.status)) {
+    if (
+      income.status &&
+      !Object.values(EIncomeStatus).includes(income.status)
+    ) {
       throw new Error('Invalid income status');
     }
     if (

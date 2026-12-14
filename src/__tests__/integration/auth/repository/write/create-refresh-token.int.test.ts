@@ -1,22 +1,24 @@
-import { Types } from 'mongoose';
+import { localDatabase } from '../../../../../infraestructure/db/local/local-database';
+import { generateId } from '../../../../../domain/common/utils/generate-id';
 import { EErrorCode } from '../../../../../domain/common/errors/enums/EErrorCode';
 import { RefreshTokenRepositoryWrite } from '../../../../../infraestructure/repository/auth/refresh-token.repository.write';
-import { RefreshTokenModel } from '../../../../../infraestructure/db/mongo/models/refresh-token.model';
 
 const repositoryWrite = new RefreshTokenRepositoryWrite();
 
 describe('When creating refresh token with valid payload', () => {
   it('Should persist and return refresh token as domain object', async () => {
     const refreshToken = {
-      id: new Types.ObjectId().toHexString(),
-      userId: new Types.ObjectId().toHexString(),
+      id: generateId(),
+      userId: generateId(),
       tokenHash: `hash-${Date.now()}`,
       expiresAt: new Date(Date.now() + 60_000),
       createdAt: new Date(),
     };
 
     const createdToken = await repositoryWrite.createRefreshToken(refreshToken);
-    const persistedToken = await RefreshTokenModel.findOne({ id: refreshToken.id });
+    const persistedToken = localDatabase.refreshTokens.findOne({
+      id: refreshToken.id,
+    });
 
     expect(createdToken).toMatchObject({
       id: refreshToken.id,
@@ -30,17 +32,18 @@ describe('When creating refresh token with valid payload', () => {
 describe('When creating refresh token with duplicated token hash', () => {
   it('Should throw DATABASE_ERROR', async () => {
     const tokenHash = `hash-duplicate-${Date.now()}`;
-    await RefreshTokenModel.create({
-      id: new Types.ObjectId().toHexString(),
-      userId: new Types.ObjectId().toHexString(),
+    localDatabase.refreshTokens.insert({
+      id: generateId(),
+      userId: generateId(),
       tokenHash,
       expiresAt: new Date(Date.now() + 60_000),
+      createdAt: new Date(),
     });
 
     await expect(
       repositoryWrite.createRefreshToken({
-        id: new Types.ObjectId().toHexString(),
-        userId: new Types.ObjectId().toHexString(),
+        id: generateId(),
+        userId: generateId(),
         tokenHash,
         expiresAt: new Date(Date.now() + 120_000),
         createdAt: new Date(),

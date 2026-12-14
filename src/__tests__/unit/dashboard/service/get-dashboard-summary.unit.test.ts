@@ -16,7 +16,7 @@ describe('When getting dashboard summary with salary and expenses', () => {
       findUserById: jest.fn().mockResolvedValue({
         id: 'user-1',
         name: 'Test User',
-        email: 'user-1@email.com',
+        email: 'user-1@example.com',
         salary: {
           amount: 5000,
           currency: ECurrency.BRL,
@@ -86,7 +86,7 @@ describe('When getting dashboard summary without salary', () => {
       findUserById: jest.fn().mockResolvedValue({
         id: 'user-1',
         name: 'Test User',
-        email: 'user-1@email.com',
+        email: 'user-1@example.com',
       }),
     });
     const expenseRepositoryRead = createExpenseRepositoryReadMock({
@@ -131,7 +131,7 @@ describe('When getting dashboard summary without expenses', () => {
       findUserById: jest.fn().mockResolvedValue({
         id: 'user-1',
         name: 'Test User',
-        email: 'user-1@email.com',
+        email: 'user-1@example.com',
         salary: {
           amount: 3500,
           currency: ECurrency.BRL,
@@ -159,10 +159,14 @@ describe('When getting dashboard summary without expenses', () => {
     expect(summary.availableBalance).toBe(3500);
     expect(summary.incomeCommitmentPercent).toBe(0);
     expect(summary.topExpenses).toEqual([]);
-    expect(summary.byCategory).toHaveLength(Object.values(EExpenseCategory).length);
-    expect(summary.byCategory.every((categorySummary) => categorySummary.total === 0)).toBe(
-      true,
+    expect(summary.byCategory).toHaveLength(
+      Object.values(EExpenseCategory).length,
     );
+    expect(
+      summary.byCategory.every(
+        (categorySummary) => categorySummary.total === 0,
+      ),
+    ).toBe(true);
   });
 });
 
@@ -172,7 +176,7 @@ describe('When getting dashboard summary with monthly incomes', () => {
       findUserById: jest.fn().mockResolvedValue({
         id: 'user-1',
         name: 'Test User',
-        email: 'user-1@email.com',
+        email: 'user-1@example.com',
         salary: {
           amount: 5000,
           currency: ECurrency.BRL,

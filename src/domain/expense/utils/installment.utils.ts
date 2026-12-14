@@ -1,4 +1,7 @@
-export function splitInstallmentAmounts(totalAmount: number, totalInstallments: number): number[] {
+export function splitInstallmentAmounts(
+  totalAmount: number,
+  totalInstallments: number,
+): number[] {
   if (totalInstallments < 2) {
     throw new Error('Total installments must be at least 2');
   }
@@ -19,6 +22,10 @@ export function splitInstallmentAmounts(totalAmount: number, totalInstallments: 
   return amounts;
 }
 
-export function buildInstallmentName(name: string, installmentNumber: number, totalInstallments: number): string {
+export function buildInstallmentName(
+  name: string,
+  installmentNumber: number,
+  totalInstallments: number,
+): string {
   return `${name.trim()} (${installmentNumber}/${totalInstallments})`;
 }

@@ -13,7 +13,10 @@ describe('When getting a user by id that exists', () => {
       findUserById: jest.fn().mockResolvedValue(userData),
     });
     const userRepositoryWrite = createUserRepositoryWriteMock();
-    const userService = new UserService({ userRepositoryRead, userRepositoryWrite });
+    const userService = new UserService({
+      userRepositoryRead,
+      userRepositoryWrite,
+    });
 
     const user = await userService.getUserById(userData.id);
 
@@ -27,7 +30,10 @@ describe('When getting a user by id that does not exist', () => {
       findUserById: jest.fn().mockResolvedValue(null),
     });
     const userRepositoryWrite = createUserRepositoryWriteMock();
-    const userService = new UserService({ userRepositoryRead, userRepositoryWrite });
+    const userService = new UserService({
+      userRepositoryRead,
+      userRepositoryWrite,
+    });
 
     await expect(userService.getUserById('missing-id')).rejects.toMatchObject({
       status: 404,

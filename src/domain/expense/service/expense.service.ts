@@ -1,6 +1,9 @@
-import { serviceLogErrorHandler, IThrowedError } from '@sauvvitech/st-packages';
+import { IDomainError } from '../../common/errors/domain-error';
 import { EErrorCode } from '../../common/errors/enums/EErrorCode';
-import { addMonthsToDate, addMonthsToReferenceMonth } from '../../common/utils/reference-month';
+import {
+  addMonthsToDate,
+  addMonthsToReferenceMonth,
+} from '../../common/utils/reference-month';
 import { generateId } from '../../common/utils/generate-id';
 import { EExpenseStatus } from '../entity/enums/EExpenseStatus';
 import { ExpenseServiceEntity } from '../entity/expense.entity';
@@ -16,43 +19,46 @@ import {
   ICreateInstallmentExpenseInput,
   IExpense,
 } from '../entity/interfaces/expense.interface';
-import { toExpenseIndexDocument } from '../utils/expense-index-document.utils';
-import { buildInstallmentName, splitInstallmentAmounts } from '../utils/installment.utils';
-import { resolveExpenseStatus, resolveExpensesStatus } from '../utils/expense-status.utils';
+import { searchExpenses } from '../utils/expense-search.utils';
+import {
+  buildInstallmentName,
+  splitInstallmentAmounts,
+} from '../utils/installment.utils';
+import {
+  resolveExpenseStatus,
+  resolveExpensesStatus,
+} from '../utils/expense-status.utils';
 
 export class ExpenseService implements IExpenseService {
   private readonly expenseRepositoryRead: IParamsExpenseService['expenseRepositoryRead'];
   private readonly expenseRepositoryWrite: IParamsExpenseService['expenseRepositoryWrite'];
   private readonly creditCardRepositoryRead?: IParamsExpenseService['creditCardRepositoryRead'];
-  private readonly expenseSearchService?: IParamsExpenseService['expenseSearchService'];
-  private readonly expenseIndexRepository?: IParamsExpenseService['expenseIndexRepository'];
-  private readonly ragService?: IParamsExpenseService['ragService'];
 
   constructor({
     expenseRepositoryRead,
     expenseRepositoryWrite,
     creditCardRepositoryRead,
-    expenseSearchService,
-    expenseIndexRepository,
-    ragService,
   }: IParamsExpenseService) {
     this.expenseRepositoryRead = expenseRepositoryRead;
     this.expenseRepositoryWrite = expenseRepositoryWrite;
     this.creditCardRepositoryRead = creditCardRepositoryRead;
-    this.expenseSearchService = expenseSearchService;
-    this.expenseIndexRepository = expenseIndexRepository;
-    this.ragService = ragService;
   }
 
-  async createExpense(userId: string, payload: ICreateExpenseInput): Promise<IExpense> {
-    const creditCardId = await this.resolveCreditCardId(userId, payload.creditCardId);
+  async createExpense(
+    userId: string,
+    payload: ICreateExpenseInput,
+  ): Promise<IExpense> {
+    const creditCardId = await this.resolveCreditCardId(
+      userId,
+      payload.creditCardId,
+    );
     const expenseEntity = new ExpenseServiceEntity({
       ...payload,
       userId,
       creditCardId,
     });
-    const createdExpense = await this.expenseRepositoryWrite.createExpense(expenseEntity);
-    this.scheduleExpenseIndexing(createdExpense);
+    const createdExpense =
+      await this.expenseRepositoryWrite.createExpense(expenseEntity);
     return createdExpense;
   }
 
@@ -66,7 +72,10 @@ export class ExpenseService implements IExpenseService {
 
     const expenses = [];
     for (const payload of payloads) {
-      const creditCardId = await this.resolveCreditCardId(userId, payload.creditCardId);
+      const creditCardId = await this.resolveCreditCardId(
+        userId,
+        payload.creditCardId,
+      );
       expenses.push(
         new ExpenseServiceEntity({
           ...payload,
@@ -75,14 +84,18 @@ export class ExpenseService implements IExpenseService {
         }),
       );
     }
-    const createdExpenses = await this.expenseRepositoryWrite.createManyExpenses(expenses);
-    createdExpenses.forEach((expense) => this.scheduleExpenseIndexing(expense));
+    const createdExpenses =
+      await this.expenseRepositoryWrite.createManyExpenses(expenses);
     return createdExpenses;
   }
 
-  async listExpenses(userId: string, filters: IExpenseFilters): Promise<IExpense[]> {
+  async listExpenses(
+    userId: string,
+    filters: IExpenseFilters,
+  ): Promise<IExpense[]> {
     const statusFilter =
-      filters.status === EExpenseStatus.OVERDUE || filters.status === EExpenseStatus.PENDING
+      filters.status === EExpenseStatus.OVERDUE ||
+      filters.status === EExpenseStatus.PENDING
         ? undefined
         : filters.status;
 
@@ -97,23 +110,21 @@ export class ExpenseService implements IExpenseService {
       creditCardId: filters.creditCardId,
     };
 
-    let expenses: IExpense[];
-    if (filters.search?.trim() && this.expenseSearchService) {
-      expenses = await this.expenseSearchService.searchExpenses(userId, {
-        ...filters,
-        status: statusFilter,
-      });
-    } else {
-      expenses = await this.expenseRepositoryRead.listExpenses(repositoryFilters);
-    }
+    const listed =
+      await this.expenseRepositoryRead.listExpenses(repositoryFilters);
+    const expenses = searchExpenses(listed, filters.search);
 
     const resolved = resolveExpensesStatus(expenses);
 
     if (filters.status === EExpenseStatus.PENDING) {
-      return resolved.filter((expense) => expense.status === EExpenseStatus.PENDING);
+      return resolved.filter(
+        (expense) => expense.status === EExpenseStatus.PENDING,
+      );
     }
     if (filters.status === EExpenseStatus.OVERDUE) {
-      return resolved.filter((expense) => expense.status === EExpenseStatus.OVERDUE);
+      return resolved.filter(
+        (expense) => expense.status === EExpenseStatus.OVERDUE,
+      );
     }
     return resolved;
   }
@@ -127,17 +138,26 @@ export class ExpenseService implements IExpenseService {
         status: 400,
         errorCode: EErrorCode.FIELD_INVALID,
         message: 'Total installments must be between 2 and 60',
-      } as IThrowedError;
+      } as IDomainError;
     }
 
-    const creditCardId = await this.resolveCreditCardId(userId, payload.creditCardId);
+    const creditCardId = await this.resolveCreditCardId(
+      userId,
+      payload.creditCardId,
+    );
     const installmentGroupId = generateId();
-    const amounts = splitInstallmentAmounts(payload.totalAmount, payload.totalInstallments);
+    const amounts = splitInstallmentAmounts(
+      payload.totalAmount,
+      payload.totalInstallments,
+    );
     const expenses: IExpense[] = [];
 
     for (let index = 0; index < payload.totalInstallments; index += 1) {
       const installmentNumber = index + 1;
-      const referenceMonth = addMonthsToReferenceMonth(payload.referenceMonth, index);
+      const referenceMonth = addMonthsToReferenceMonth(
+        payload.referenceMonth,
+        index,
+      );
       const dueDate = payload.dueDate
         ? addMonthsToDate(payload.dueDate, index)
         : undefined;
@@ -164,16 +184,20 @@ export class ExpenseService implements IExpenseService {
       expenses.push(expenseEntity);
     }
 
-    const createdExpenses = await this.expenseRepositoryWrite.createManyExpenses(expenses);
-    createdExpenses.forEach((expense) => this.scheduleExpenseIndexing(expense));
+    const createdExpenses =
+      await this.expenseRepositoryWrite.createManyExpenses(expenses);
     return createdExpenses;
   }
 
-  async deleteInstallmentGroup(userId: string, installmentGroupId: string): Promise<void> {
-    const expenses = await this.expenseRepositoryRead.listExpensesByInstallmentGroupId(
-      userId,
-      installmentGroupId,
-    );
+  async deleteInstallmentGroup(
+    userId: string,
+    installmentGroupId: string,
+  ): Promise<void> {
+    const expenses =
+      await this.expenseRepositoryRead.listExpensesByInstallmentGroupId(
+        userId,
+        installmentGroupId,
+      );
 
     if (!expenses.length) {
       throw {
@@ -181,12 +205,11 @@ export class ExpenseService implements IExpenseService {
         errorCode: EErrorCode.RESOURCE_NOT_FOUND,
         message: 'Installment group not found',
         details: { installmentGroupId },
-      } as IThrowedError;
+      } as IDomainError;
     }
 
     const expenseIds = expenses.map((expense) => expense.id);
     await this.expenseRepositoryWrite.deleteExpensesByIds(expenseIds);
-    expenseIds.forEach((expenseId) => this.scheduleExpenseRemoval(userId, expenseId));
   }
 
   async getExpenseById(userId: string, expenseId: string): Promise<IExpense> {
@@ -200,7 +223,8 @@ export class ExpenseService implements IExpenseService {
     expenseId: string,
     payload: IUpdateExpenseInput,
   ): Promise<IExpense> {
-    const currentExpense = await this.expenseRepositoryRead.findExpenseById(expenseId);
+    const currentExpense =
+      await this.expenseRepositoryRead.findExpenseById(expenseId);
     this.assertExpenseOwnershipOrNotFound(currentExpense, userId, expenseId);
 
     if (payload.amount !== undefined && payload.amount <= 0) {
@@ -208,7 +232,7 @@ export class ExpenseService implements IExpenseService {
         status: 400,
         errorCode: EErrorCode.FIELD_INVALID,
         message: 'Expense amount must be greater than zero',
-      } as IThrowedError;
+      } as IDomainError;
     }
 
     const updatePayload: IUpdateExpenseInput & { updatedAt: Date } = {
@@ -217,7 +241,10 @@ export class ExpenseService implements IExpenseService {
     };
 
     if (payload.creditCardId !== undefined) {
-      updatePayload.creditCardId = await this.resolveCreditCardId(userId, payload.creditCardId);
+      updatePayload.creditCardId = await this.resolveCreditCardId(
+        userId,
+        payload.creditCardId,
+      );
     }
 
     const mergedExpense = {
@@ -231,8 +258,9 @@ export class ExpenseService implements IExpenseService {
       throw {
         status: 400,
         errorCode: EErrorCode.FIELD_INVALID,
-        message: error instanceof Error ? error.message : 'Invalid expense payload',
-      } as IThrowedError;
+        message:
+          error instanceof Error ? error.message : 'Invalid expense payload',
+      } as IDomainError;
     }
 
     const updatedExpense = await this.expenseRepositoryWrite.updateExpenseById(
@@ -240,7 +268,6 @@ export class ExpenseService implements IExpenseService {
       updatePayload,
     );
     this.assertExpenseOwnershipOrNotFound(updatedExpense, userId, expenseId);
-    this.scheduleExpenseIndexing(updatedExpense);
     return updatedExpense;
   }
 
@@ -248,7 +275,6 @@ export class ExpenseService implements IExpenseService {
     const expense = await this.expenseRepositoryRead.findExpenseById(expenseId);
     this.assertExpenseOwnershipOrNotFound(expense, userId, expenseId);
     await this.expenseRepositoryWrite.deleteExpenseById(expenseId);
-    this.scheduleExpenseRemoval(userId, expenseId);
   }
 
   async payExpenseById(
@@ -269,7 +295,6 @@ export class ExpenseService implements IExpenseService {
       },
     );
     this.assertExpenseOwnershipOrNotFound(updatedExpense, userId, expenseId);
-    this.scheduleExpenseIndexing(updatedExpense);
     return updatedExpense;
   }
 
@@ -292,7 +317,7 @@ export class ExpenseService implements IExpenseService {
         errorCode: EErrorCode.FIELD_INVALID,
         message: 'Credit card validation is unavailable',
         details: { creditCardId: trimmed },
-      } as IThrowedError;
+      } as IDomainError;
     }
 
     const card = await this.creditCardRepositoryRead.findById(trimmed);
@@ -302,42 +327,10 @@ export class ExpenseService implements IExpenseService {
         errorCode: EErrorCode.RESOURCE_NOT_FOUND,
         message: 'Credit card not found',
         details: { creditCardId: trimmed },
-      } as IThrowedError;
+      } as IDomainError;
     }
 
     return card.id;
-  }
-
-  private scheduleExpenseIndexing(expense: IExpense): void {
-    if (!this.expenseIndexRepository && !this.ragService) {
-      return;
-    }
-
-    void Promise.all([
-      this.expenseIndexRepository?.upsert(toExpenseIndexDocument(expense)),
-      this.ragService?.syncExpense(expense.userId, expense),
-    ]).catch((error) => {
-      serviceLogErrorHandler(error, {
-        eventName: 'ExpenseService.scheduleExpenseIndexing',
-        eventData: { expenseId: expense.id, userId: expense.userId },
-      });
-    });
-  }
-
-  private scheduleExpenseRemoval(userId: string, expenseId: string): void {
-    if (!this.expenseIndexRepository && !this.ragService) {
-      return;
-    }
-
-    void Promise.all([
-      this.expenseIndexRepository?.delete(userId, expenseId),
-      this.ragService?.removeExpense(userId, expenseId),
-    ]).catch((error) => {
-      serviceLogErrorHandler(error, {
-        eventName: 'ExpenseService.scheduleExpenseRemoval',
-        eventData: { expenseId, userId },
-      });
-    });
   }
 
   private assertExpenseOwnershipOrNotFound(
@@ -351,7 +344,7 @@ export class ExpenseService implements IExpenseService {
         errorCode: EErrorCode.RESOURCE_NOT_FOUND,
         message: 'Expense not found',
         details: { expenseId },
-      } as IThrowedError;
+      } as IDomainError;
     }
   }
 }

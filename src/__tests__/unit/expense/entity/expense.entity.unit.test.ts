@@ -1,4 +1,4 @@
-import { Types } from 'mongoose';
+import { generateId } from '../../../../domain/common/utils/generate-id';
 import { EExpenseCategory } from '../../../../domain/expense/entity/enums/EExpenseCategory';
 import { EPaymentMethod } from '../../../../domain/expense/entity/enums/EPaymentMethod';
 import { EExpenseStatus } from '../../../../domain/expense/entity/enums/EExpenseStatus';
@@ -6,7 +6,7 @@ import { ExpenseServiceEntity } from '../../../../domain/expense/entity/expense.
 
 describe('when validating expense entity', () => {
   const baseExpense = {
-    userId: new Types.ObjectId().toHexString(),
+    userId: generateId(),
     name: 'Groceries',
     amount: 250.5,
     category: EExpenseCategory.FOOD,

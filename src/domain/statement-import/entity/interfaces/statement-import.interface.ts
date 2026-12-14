@@ -1,6 +1,4 @@
-import { EExpenseCategory } from '../../../expense/entity/enums/EExpenseCategory';
 import { EPaymentMethod } from '../../../expense/entity/enums/EPaymentMethod';
-import { EIncomeCategory } from '../../../income/entity/enums/EIncomeCategory';
 import {
   EImportDocumentType,
   EImportTransactionKind,
@@ -17,7 +15,6 @@ export interface IImportedTransaction {
   referenceMonth: string;
   category: string;
   paymentMethod?: EPaymentMethod;
-  confidence?: number;
   suggestedSkip: boolean;
   duplicate: boolean;
   selected: boolean;
@@ -50,13 +47,3 @@ export interface IConfirmImportResult {
   incomes: unknown[];
   skippedDuplicates: number;
 }
-
-export type ExpenseCategoryHint = {
-  name: string;
-  category: EExpenseCategory;
-};
-
-export type IncomeCategoryHint = {
-  name: string;
-  category: EIncomeCategory;
-};

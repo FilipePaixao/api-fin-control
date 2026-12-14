@@ -37,9 +37,13 @@ describe('When updating expense by id from owner user', () => {
       expenseRepositoryWrite,
     });
 
-    const result = await expenseService.updateExpenseById('user-1', 'expense-1', {
-      amount: 150,
-    });
+    const result = await expenseService.updateExpenseById(
+      'user-1',
+      'expense-1',
+      {
+        amount: 150,
+      },
+    );
 
     expect(result).toMatchObject({ id: 'expense-1', amount: 150 });
   });

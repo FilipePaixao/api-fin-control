@@ -1,7 +1,7 @@
+import { localDatabase } from '../../../../infraestructure/db/local/local-database';
 import { createHash } from 'crypto';
 import { AuthServiceFactory } from '../../../../configuration/factory/auth.service.factory';
 import { EErrorCode } from '../../../../domain/common/errors/enums/EErrorCode';
-import { RefreshTokenModel } from '../../../../infraestructure/db/mongo/models/refresh-token.model';
 import { uniqueRegisterPayload } from '../../helpers/auth.helper';
 
 const authService = AuthServiceFactory.create();
@@ -16,7 +16,7 @@ describe('When logging in with valid credentials in AuthService', () => {
       password: payload.password,
     });
 
-    const storedRefreshToken = await RefreshTokenModel.findOne({
+    const storedRefreshToken = localDatabase.refreshTokens.findOne({
       tokenHash: createHash('sha256').update(tokens.refreshToken).digest('hex'),
     });
 

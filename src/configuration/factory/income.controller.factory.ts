@@ -1,6 +1,6 @@
 import { IncomeController } from '../../application/controllers/income.controller';
 import { createAuthenticateMiddleware } from '../../application/middleware/authenticate.middleware';
-import { IController } from '../../domain/server/interfaces/IController';
+import { IController } from '../../application/server/controller.interface';
 import { JwtTokenProvider } from '../../infraestructure/security/jwt-token.provider';
 import { IncomeServiceFactory } from './income.service.factory';
 

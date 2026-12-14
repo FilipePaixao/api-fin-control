@@ -1,4 +1,4 @@
-import { IThrowedError } from '@sauvvitech/st-packages';
+import { IDomainError } from '../../common/errors/domain-error';
 import { EErrorCode } from '../../common/errors/enums/EErrorCode';
 import { CreditCardEntity } from '../entity/credit-card.entity';
 import {
@@ -38,7 +38,7 @@ export class CreditCardService implements ICreditCardService {
         status: 400,
         errorCode: EErrorCode.FIELD_INVALID,
         message: error instanceof Error ? error.message : 'Invalid credit card',
-      } as IThrowedError;
+      } as IDomainError;
     }
   }
 
@@ -72,7 +72,7 @@ export class CreditCardService implements ICreditCardService {
         status: 400,
         errorCode: EErrorCode.FIELD_INVALID,
         message: error instanceof Error ? error.message : 'Invalid credit card',
-      } as IThrowedError;
+      } as IDomainError;
     }
 
     const updated = await this.creditCardRepositoryWrite.updateById(id, {
@@ -104,7 +104,7 @@ export class CreditCardService implements ICreditCardService {
         errorCode: EErrorCode.CREDIT_CARD_IN_USE,
         message: 'Credit card has linked expenses',
         details: { creditCardId: id, expenseCount: linked.length },
-      } as IThrowedError;
+      } as IDomainError;
     }
 
     await this.creditCardRepositoryWrite.deleteById(id);
@@ -121,7 +121,7 @@ export class CreditCardService implements ICreditCardService {
         errorCode: EErrorCode.RESOURCE_NOT_FOUND,
         message: 'Credit card not found',
         details: { creditCardId: id },
-      } as IThrowedError;
+      } as IDomainError;
     }
   }
 }

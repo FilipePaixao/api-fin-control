@@ -71,6 +71,8 @@ export class JwtTokenProvider implements IAuthTokenProvider {
   }
 
   getRefreshTokenExpiresAt(): Date {
-    return new Date(Date.now() + parseDurationToMilliseconds(JWT_REFRESH_EXPIRES_IN));
+    return new Date(
+      Date.now() + parseDurationToMilliseconds(JWT_REFRESH_EXPIRES_IN),
+    );
   }
 }

@@ -9,17 +9,24 @@ import {
   resolveVerificationStatus,
 } from './user-verification-state.utils';
 
-export function getOnboardingMissingFields(profile?: IUserProfile): OnboardingField[] {
+export function getOnboardingMissingFields(
+  profile?: IUserProfile,
+): OnboardingField[] {
   const status = resolveVerificationStatus(profile);
   return getMissingFieldsFromStatus(status);
 }
 
 export function isProfileDataComplete(profile?: IUserProfile): boolean {
-  return resolveVerificationStatus(profile) === EUserVerificationStatus.READY_TO_COMPLETE;
+  return (
+    resolveVerificationStatus(profile) ===
+    EUserVerificationStatus.READY_TO_COMPLETE
+  );
 }
 
 export function isOnboardingComplete(profile?: IUserProfile): boolean {
-  return resolveVerificationStatus(profile) === EUserVerificationStatus.COMPLETED;
+  return (
+    resolveVerificationStatus(profile) === EUserVerificationStatus.COMPLETED
+  );
 }
 
 export function isOnboardingRequired(profile?: IUserProfile): boolean {

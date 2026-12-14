@@ -1,6 +1,6 @@
+import { localDatabase } from '../../../../infraestructure/db/local/local-database';
 import { UserServiceFactory } from '../../../../configuration/factory/user.service.factory';
 import { EErrorCode } from '../../../../domain/common/errors/enums/EErrorCode';
-import { UserModel } from '../../../../infraestructure/db/mongo/models/user.model';
 import { ErrorCatalog } from '../../../../infraestructure/i18n/error-catalog';
 import { validUserMock } from '../../../__mocks__/user.mock';
 
@@ -9,7 +9,7 @@ const userService = UserServiceFactory.create();
 describe('When getting authenticated profile for an existing user', () => {
   it('Should return profile without password hash', async () => {
     const userData = validUserMock({ passwordHash: 'hashed-password' });
-    await UserModel.create(userData);
+    localDatabase.users.insert(userData);
 
     const profile = await userService.getAuthenticatedProfile(userData.id);
 

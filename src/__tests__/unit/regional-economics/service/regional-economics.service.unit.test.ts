@@ -3,29 +3,31 @@ import { ERegionalDataSource } from '../../../../domain/regional-economics/entit
 import { ERegionalFallbackLevel } from '../../../../domain/regional-economics/entity/enums/ERegionalFallbackLevel';
 import { RegionalEconomicsService } from '../../../../domain/regional-economics/service/regional-economics.service';
 import { ELivingSituation } from '../../../../domain/user/entity/enums/ELivingSituation';
-import { IFipeZapDataProvider } from '../../../../domain/regional-economics/interfaces/fipe-zap-data.provider.interface';
-import { IViaCepProvider } from '../../../../domain/address/interfaces/via-cep.provider.interface';
-import { IZonevalProvider } from '../../../../domain/regional-economics/interfaces/zoneval.provider.interface';
+import {
+  IRegionalCostDataProvider,
+  IZipCodeRentProvider,
+} from '../../../../domain/regional-economics/interfaces/regional-data.provider.interface';
+import { IZipCodeProvider } from '../../../../domain/address/interfaces/zip-code.provider.interface';
 
-const SAO_PAULO_DATA = {
-  city: 'São Paulo',
-  state: 'SP',
-  rentPerM2: 63.63,
-  costOfLivingIndex: 142,
-  costBreakdown: { housing: 1.42, food: 1.18, transport: 1.25 },
+const CITY_DATA = {
+  city: 'Porto Aurora',
+  state: 'AX',
+  rentPerM2: 60,
+  costOfLivingIndex: 140,
+  costBreakdown: { housing: 1.5, food: 1.18, transport: 1.25 },
 };
 
-function createFipeZapProviderMock(
-  override: Partial<IFipeZapDataProvider> = {},
-): IFipeZapDataProvider {
+function createCostDataProviderMock(
+  override: Partial<IRegionalCostDataProvider> = {},
+): IRegionalCostDataProvider {
   return {
-    getReferencePeriod: jest.fn().mockReturnValue('2026-03'),
-    findByCity: jest.fn().mockReturnValue(SAO_PAULO_DATA),
+    getReferencePeriod: jest.fn().mockReturnValue('2026-01'),
+    findByCity: jest.fn().mockReturnValue(CITY_DATA),
     findByState: jest.fn(),
     getNationalAverage: jest.fn().mockReturnValue({
-      city: 'Brasil',
-      state: 'BR',
-      rentPerM2: 52.34,
+      city: 'National average',
+      state: '--',
+      rentPerM2: 40,
       costOfLivingIndex: 100,
       costBreakdown: { housing: 1, food: 1, transport: 1 },
     }),
@@ -33,9 +35,9 @@ function createFipeZapProviderMock(
   };
 }
 
-function createViaCepProviderMock(
-  override: Partial<IViaCepProvider> = {},
-): IViaCepProvider {
+function createZipCodeProviderMock(
+  override: Partial<IZipCodeProvider> = {},
+): IZipCodeProvider {
   return {
     lookupZipCode: jest.fn(),
     ...override,
@@ -45,14 +47,14 @@ function createViaCepProviderMock(
 describe('When resolving regional cost profile', () => {
   it('Should return null when user has no zip code', async () => {
     const service = new RegionalEconomicsService({
-      fipeZapDataProvider: createFipeZapProviderMock(),
-      viaCepProvider: createViaCepProviderMock(),
+      regionalCostDataProvider: createCostDataProviderMock(),
+      zipCodeProvider: createZipCodeProviderMock(),
     });
 
     const result = await service.getRegionalCostProfile({
       id: 'user-1',
       name: 'Test',
-      email: 'test@email.com',
+      email: 'test@example.com',
       createdAt: new Date(),
       profile: { occupationArea: 'TI' },
     });
@@ -60,67 +62,67 @@ describe('When resolving regional cost profile', () => {
     expect(result).toBeNull();
   });
 
-  it('Should build profile from FIPE/ZAP when Zoneval is unavailable', async () => {
+  it('Should build profile from the regional averages when there is no zip code rent', async () => {
     const service = new RegionalEconomicsService({
-      fipeZapDataProvider: createFipeZapProviderMock(),
-      viaCepProvider: createViaCepProviderMock(),
+      regionalCostDataProvider: createCostDataProviderMock(),
+      zipCodeProvider: createZipCodeProviderMock(),
     });
 
     const result = await service.getRegionalCostProfile({
       id: 'user-1',
       name: 'Test',
-      email: 'test@email.com',
+      email: 'test@example.com',
       createdAt: new Date(),
       profile: {
         livingSituation: ELivingSituation.ALONE,
         address: {
-          zipCode: '01310100',
-          street: 'Av Paulista',
-          neighborhood: 'Bela Vista',
-          city: 'São Paulo',
-          state: 'SP',
+          zipCode: '00110000',
+          street: 'Avenida das Marés',
+          neighborhood: 'Cais Novo',
+          city: 'Porto Aurora',
+          state: 'AX',
           number: '100',
         },
       },
     });
 
     expect(result).toMatchObject({
-      zipCode: '01310100',
-      city: 'São Paulo',
-      state: 'SP',
-      dataSource: ERegionalDataSource.FIPE_ZAP,
-      rentPerM2: { average: 63.63 },
-      costOfLivingIndex: 142,
+      zipCode: '00110000',
+      city: 'Porto Aurora',
+      state: 'AX',
+      dataSource: ERegionalDataSource.REGIONAL_AVERAGE,
+      rentPerM2: { average: 60 },
+      costOfLivingIndex: 140,
       confidence: ERegionalConfidence.MEDIUM,
       fallbackLevel: ERegionalFallbackLevel.CITY,
       housingSituationFactor: 1,
       estimatedRent: {
-        studio: 2227.05,
-        oneBedroom: 3181.5,
-        twoBedroom: 4454.1,
+        studio: 2100,
+        oneBedroom: 3000,
+        twoBedroom: 4200,
       },
     });
   });
 
   it('Should apply housing situation factor for users living with parents', async () => {
     const service = new RegionalEconomicsService({
-      fipeZapDataProvider: createFipeZapProviderMock(),
-      viaCepProvider: createViaCepProviderMock(),
+      regionalCostDataProvider: createCostDataProviderMock(),
+      zipCodeProvider: createZipCodeProviderMock(),
     });
 
     const result = await service.getRegionalCostProfile({
       id: 'user-1',
       name: 'Test',
-      email: 'test@email.com',
+      email: 'test@example.com',
       createdAt: new Date(),
       profile: {
         livingSituation: ELivingSituation.WITH_PARENTS,
         address: {
-          zipCode: '01310100',
-          street: 'Av Paulista',
-          neighborhood: 'Bela Vista',
-          city: 'São Paulo',
-          state: 'SP',
+          zipCode: '00110000',
+          street: 'Avenida das Marés',
+          neighborhood: 'Cais Novo',
+          city: 'Porto Aurora',
+          state: 'AX',
           number: '100',
         },
       },
@@ -130,40 +132,42 @@ describe('When resolving regional cost profile', () => {
     expect(result?.adjustedEstimatedRent.oneBedroom).toBe(0);
   });
 
-  it('Should prefer Zoneval rent data when provider is configured', async () => {
-    const zonevalProvider: IZonevalProvider = {
+  it('Should prefer the zip code rent when there is one', async () => {
+    const zipCodeRentProvider: IZipCodeRentProvider = {
       lookupByZipCode: jest.fn().mockResolvedValue({
         fallbackLevel: ERegionalFallbackLevel.NEIGHBORHOOD,
         rentPerM2: { average: 70, median: 68, support: 120 },
-        referencePeriod: '202603',
+        referencePeriod: '2026-01',
       }),
     };
 
     const service = new RegionalEconomicsService({
-      fipeZapDataProvider: createFipeZapProviderMock(),
-      viaCepProvider: createViaCepProviderMock(),
-      zonevalProvider,
+      regionalCostDataProvider: createCostDataProviderMock(),
+      zipCodeProvider: createZipCodeProviderMock(),
+      zipCodeRentProvider,
     });
 
     const result = await service.getRegionalCostProfile({
       id: 'user-1',
       name: 'Test',
-      email: 'test@email.com',
+      email: 'test@example.com',
       createdAt: new Date(),
       profile: {
         livingSituation: ELivingSituation.WITH_PARTNER,
         address: {
-          zipCode: '01310100',
-          street: 'Av Paulista',
-          neighborhood: 'Bela Vista',
-          city: 'São Paulo',
-          state: 'SP',
+          zipCode: '00110000',
+          street: 'Avenida das Marés',
+          neighborhood: 'Cais Novo',
+          city: 'Porto Aurora',
+          state: 'AX',
           number: '100',
         },
       },
     });
 
-    expect(zonevalProvider.lookupByZipCode).toHaveBeenCalledWith('01310100');
+    expect(zipCodeRentProvider.lookupByZipCode).toHaveBeenCalledWith(
+      '00110000',
+    );
     expect(result).toMatchObject({
       dataSource: ERegionalDataSource.BLENDED,
       rentPerM2: { average: 70, median: 68, support: 120 },

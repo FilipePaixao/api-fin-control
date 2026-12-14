@@ -1,15 +1,15 @@
 import supertest from 'supertest';
-import { app } from '../../../../../jest/setup-integration-tests';
+import { app } from '../../helpers/app.helper';
 import { createAuthenticatedUser } from '../../helpers/auth.helper';
 
 describe('when accessing authenticated profile', () => {
   it('should return user profile without password hash', async () => {
     const { user, token } = await createAuthenticatedUser({
       name: 'Profile User',
-      email: 'profile.user@email.com',
+      email: 'profile.user@example.com',
     });
 
-    const { body, statusCode } = await supertest(app.app)
+    const { body, statusCode } = await supertest(app)
       .get('/api/me')
       .set('Authorization', `Bearer ${token}`);
 
@@ -23,7 +23,7 @@ describe('when accessing authenticated profile', () => {
   });
 
   it('should return unauthorized without token', async () => {
-    const { statusCode } = await supertest(app.app).get('/api/me');
+    const { statusCode } = await supertest(app).get('/api/me');
     expect(statusCode).toBe(401);
   });
 });

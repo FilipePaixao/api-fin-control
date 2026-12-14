@@ -1,7 +1,8 @@
-import { IUser } from '../entity/interfaces/user.interface';
+import type { IUser } from '../entity/interfaces/user.interface';
 
+/** Commands. Updates and deletes resolve to `null` when the user is unknown. */
 export interface IUserRepositoryWrite {
-  createUser(userData: IUser): Promise<IUser>;
-  updateUserById(id: string, userData: Partial<IUser>): Promise<IUser | null>;
+  createUser(user: IUser): Promise<IUser>;
+  updateUserById(id: string, changes: Partial<IUser>): Promise<IUser | null>;
   deleteUserById(id: string): Promise<IUser | null>;
 }

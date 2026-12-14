@@ -1,4 +1,7 @@
-import { splitInstallmentAmounts, buildInstallmentName } from '../../../../domain/expense/utils/installment.utils';
+import {
+  splitInstallmentAmounts,
+  buildInstallmentName,
+} from '../../../../domain/expense/utils/installment.utils';
 
 describe('splitInstallmentAmounts', () => {
   it('Should split evenly when divisible', () => {
